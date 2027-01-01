@@ -1,0 +1,18 @@
+{
+  "name": "corrida-da-familia",
+  "version": "1.0.0",
+  "description": "Jogo de corrida 3D para celular",
+  "scripts": {
+    "start": "npx serve .",
+    "test": "node test/sim.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.186.1"
+  }
+}

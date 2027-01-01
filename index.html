@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Corrida da família</title>
+<meta name="claude:search" content="Jogo de corrida 3D em português para celular, feito para crianças pequenas. A pessoa escolhe entre seis carros e três pistas (praia, serra e cidade à noite) e dirige com duas setas grandes, com aceleração automática, câmera atrás do carro, velocímetro, mapa e classificação final. Visual realista, no estilo de um racing game ou kart de videogame.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#16130f">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="tex/icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body data-s="load">
+<canvas id="tela" aria-label="Jogo de corrida"></canvas>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-seta" viewBox="0 0 48 48"><path d="M31 6 11 24l20 18V31h7V17h-7z"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M15.5 3 6 12l9.5 9 2.5-2.6L11.300 12 18 5.600z"/></symbol>
+<symbol id="i-eng" viewBox="0 0 24 24"><path d="M13.900 2l.5 2.700 1.700.7 2.300-1.600 2.700 2.700-1.600 2.300.7 1.700 2.800.5v3.900l-2.800.5-.7 1.700 1.600 2.300-2.700 2.700-2.300-1.600-1.700.7-.5 2.800h-3.800l-.5-2.800-1.700-.7-2.300 1.600-2.700-2.700 1.600-2.300-.7-1.700L1 14.900V11l2.800-.5.7-1.700-1.600-2.300 2.700-2.700 2.300 1.600 1.700-.7.5-2.700zM12 8.700a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400z" transform="translate(0 -1)"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V3h6v2.500H5.500V9zm12-6h6v6h-2.500V5.500H15zM3 15h2.500v3.500H9V21H3zm15.500 0H21v6h-6v-2.500h3.500z"/></symbol>
+<symbol id="i-pausa" viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></symbol>
+<symbol id="i-buz" viewBox="0 0 24 24"><path d="M3 9v6h4l7 5V4L7 9zm13-.8v7.600a4.500 4.500 0 0 0 0-7.600zm0-4.700v2.200a7 7 0 0 1 0 12.600v2.200a9.200 9.200 0 0 0 0-17z"/></symbol>
+<symbol id="i-gas" viewBox="0 0 48 48"><path d="M24 6 7 25h10v17h14V25h10z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 48 48"><path d="M16 5h16l11 11v16L32 43H16L5 32V16zm-3 16v6h22v-6z" fill-rule="evenodd"/></symbol>
+</defs></svg>
+
+<main id="menu">
+  <header><h1>Corrida da família</h1>
+    <nav><button class="ic" id="bt-full" aria-label="Tela cheia"><svg><use href="#i-full"/></svg></button><button class="ic" id="bt-op"><svg aria-hidden="true"><use href="#i-eng"/></svg>Opções</button></nav></header>
+  <section id="garagem" aria-label="Escolha o carro">
+    <div class="troca"><button class="bola" id="ant" aria-label="Carro anterior"><svg><use href="#i-chev"/></svg></button>
+      <div><h2 id="carro-nome" aria-live="polite"></h2><p id="carro-tipo"></p></div>
+      <button class="bola vira" id="prox" aria-label="Próximo carro"><svg><use href="#i-chev"/></svg></button></div>
+    <div id="barras"></div><div id="cores" role="group" aria-label="Cor do carro"></div>
+  </section>
+  <section id="lado"><div id="pistas" role="group" aria-label="Escolha a pista"></div>
+    <button id="jogar">Jogar</button><p id="resumo"></p></section>
+</main>
+
+<div id="toque"></div>
+<div id="hud">
+  <div id="h-esq"><div class="pos"><b id="h-pos"></b><span id="h-de"></span></div><div class="vt"><span>Volta <b id="h-volta"></b></span><span id="h-tempo"></span></div></div>
+  <div id="h-top"><button class="ic" id="bt-pausa" aria-label="Pausar"><svg><use href="#i-pausa"/></svg></button><button class="ic" id="autobt" aria-pressed="true" aria-label="Aceleração automática">Auto<i></i></button><button class="ic" id="bt-buz" aria-label="Buzina"><svg><use href="#i-buz"/></svg></button></div>
+  <canvas id="mapa" aria-label="Mapa da pista"></canvas>
+  <div id="vel"><svg viewBox="0 0 120 84" aria-hidden="true"><path d="M13.800 78.600A52 52 0 1 1 106.200 78.600" class="f"/><path id="arco" d="M13.800 78.600A52 52 0 1 1 106.200 78.600" pathLength="188.5"/></svg><b id="h-vel">0</b><span>km/h</span></div>
+  <div class="ctl" id="c-esq"><svg><use href="#i-seta"/></svg></div><div class="ctl" id="c-dir"><svg><use href="#i-seta"/></svg></div>
+  <div class="ctl" id="c-freio"><svg><use href="#i-stop"/></svg></div><div class="ctl" id="c-gas"><svg><use href="#i-gas"/></svg></div>
+  <div id="luzes" data-n="0" hidden><i></i><i></i><i></i></div>
+</div>
+<div id="msg" aria-live="assertive"></div>
+<canvas id="confete" hidden></canvas>
+
+<div class="veu" id="pausa" hidden><div class="caixa peq"><h2>Pausa</h2><button class="forte" id="p-cont">Continuar</button><button id="p-rec">Recomeçar</button><button id="p-op">Opções</button><button id="p-menu">Sair para o menu</button></div></div>
+<div class="veu" id="fim" hidden><div class="caixa"><div class="tit"><h2 id="fim-t"></h2><p id="fim-s"></p></div><ol id="rank"></ol><div class="bts"><button class="forte" id="f-de-novo">Correr de novo</button><button id="f-prox">Próxima pista</button><button id="f-menu">Menu</button></div></div></div>
+<div class="veu" id="opcoes" hidden><div class="caixa lar"><div class="cab"><h2>Opções</h2><button class="forte" id="fechar">Pronto</button></div><div class="rol"><div id="lista"></div><div class="op"><label for="nome"><b>Nome do piloto</b><small>Aparece na classificação.</small></label><input id="nome" maxlength="12" autocomplete="off"></div></div></div></div>
+<div id="carregando"><h2>Corrida da família</h2><div class="trilho"><i id="barra"></i></div><p>Preparando a pista…</p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

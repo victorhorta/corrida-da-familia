@@ -1,1 +1,30 @@
-# corrida-da-familia
+# Corrida da família
+
+Jogo de corrida 3D que roda no navegador do celular, feito para crianças pequenas: duas setas grandes, aceleração automática e câmera sempre atrás do carro.
+
+- 3 pistas: Ilha do Sol, Serra Dourada e Cidade Neon
+- 6 carros: Falcão, Joaninha, Pimenta, Trilha, Touro e Raio (5 cores cada)
+- Largada sempre em último, 3 voltas por padrão, mapa, velocímetro e classificação final
+- Opções: aceleração automática, ajuda na direção, dificuldade, voltas, adversários, câmera, mapa, som, qualidade e nome do piloto
+
+## Rodar
+
+Não há etapa de build. Sirva a pasta e abra no navegador: `npx serve .`
+
+Para publicar no GitHub Pages: Settings > Pages > Deploy from a branch > `main` / root.
+
+## Código
+
+| Arquivo | O que faz |
+| --- | --- |
+| `js/cars.js` | carrocerias e rodas geradas por curvas |
+| `js/tracks.js` | traçado das pistas |
+| `js/world.js` | céu, luz, relevo, asfalto, árvores, prédios |
+| `js/textures.js` | texturas geradas |
+| `js/race.js` | física, adversários, posições |
+| `js/main.js` | menus, controles, câmera, HUD |
+| `js/audio.js` | sons sintetizados |
+
+Testes: `npm test` simula corridas completas. `test/play.cjs` e `test/ui.cjs` usam Playwright com a pasta servida em `127.0.0.1:8123`.
+
+`lib/` traz o Three.js 0.186.1 (MIT); `tex/grass.jpg` e `tex/water.jpg` vêm dos exemplos do Three.js.
