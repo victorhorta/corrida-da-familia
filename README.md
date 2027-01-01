@@ -43,7 +43,8 @@ A volta tem 1,95 km e segue as ruas e mãos reais: Rio Grande do Sul (largada na
 - Relevo e serras: NASA SRTM, via OpenTopoData.
 - Números das casas, prédios e nomes das lojas: IBGE, Censo 2022 (CNEFE). O CSV não fica no repositório. Nomes de pessoas não viram letreiro.
 - Rio Grande do Sul, 1649 e vizinhos: modelados à mão a partir de fotos da rua (julho de 2026). As fotos não são usadas como textura.
-- Semáforos: só nos cruzamentos onde o OpenStreetMap registra um.
+- Academia Biohealth e Drogaria Americana, na esquina com a Rio Grande do Norte: posição pelo Censo e fotos da rua, fachadas e logotipos redesenhados à mão.
+- Semáforos: só nos cruzamentos onde o OpenStreetMap registra um, mais o da Rio Grande do Norte, visto nas fotos.
 - Logotipos do Itaú e do Banco do Brasil: Wikimedia Commons. Arcos do McDonald's: Simple Icons. As outras marcas são letreiros nas cores de cada uma. As marcas pertencem aos seus donos.
 - Aparência da Basílica e das ruas: modelada olhando fotos livres do Wikimedia Commons (Marciojpamaral, NayaraRN e acervo Panoramio). Nenhuma foto foi copiada para o jogo.
 - É estimativa: as fachadas fora do quarteirão do nº 1649, a altura de boa parte dos prédios e a largura dos lotes. Onde não há contorno nem endereço, os lotes foram preenchidos com construções inventadas.

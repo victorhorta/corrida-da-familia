@@ -119,6 +119,13 @@ def letreiro(t):
         if t.startswith(a): return b
     return ' '.join(ACENTO.get(w, w) for w in t.split())[:26].strip()
 lojas = []; nums = []; usados = 0
+# Academia Biohealth: esquina noroeste da Rio Grande do Sul com a Rio Grande do Norte (Censo: quadra 5, faces 2 e 3; fachada conferida com fotos)
+g0 = cross(RG, 'Rua Rio Grande do Norte'); un, uo = (.172, -.985), (-.987, -.158); bio = Polygon([(g0[0] + un[0] * a + uo[0] * b, g0[1] + un[1] * a + uo[1] * b) for a, b in ((7.8, 9.7), (30.8, 9.7), (30.8, 39.7), (7.8, 39.7))])
+fill.append((bio, 14, 2)); big = big.union(bio.buffer(.15))
+# Drogaria Americana: esquina sudoeste do mesmo cruzamento, com canto chanfrado; atrás dela, estacionamento e um prédio em obras
+esq = lambda c: Polygon([(g0[0] + un[0] * a + uo[0] * b, g0[1] + un[1] * a + uo[1] * b) for a, b in c])
+for g, k, lv in ((esq(((-25, 9.7), (-14, 9.7), (-10, 13.7), (-10, 22.5), (-25, 22.5))), 15, 2), (esq(((-26, 31.5), (-11, 31.5), (-11, 45), (-26, 45))), 16, 5)): fill.append((g, k, lv)); big = big.union(g.buffer(.15))
+big = big.union(esq(((-25, 22), (-9, 22), (-9, 32), (-25, 32)))) # pátio do estacionamento
 for via, n0, n1, pos, oeste in VIAS:
     G = {}
     for r in csv.DictReader(open(sys.argv[4], encoding='utf-8', errors='replace'), delimiter=';'):
@@ -172,7 +179,7 @@ for e in d:
     if c.distance(line) > 42: continue
     q = line.interpolate(line.project(c)); l = c.distance(q); p = [round(q.x + (c.x - q.x) / l * FACE, 1), round(q.y + (c.y - q.y) / l * FACE, 1)]
     lojas = [o for o in lojas if not (math.hypot(o[0] - p[0], o[1] - p[1]) < (40 if o[2] == nm else 5))]; lojas.append([*p, nm]); print(nm, p, round(l))
-sinais = [[round(N[e['id']][0], 1), round(N[e['id']][1], 1)] for e in d if e['type'] == 'node' and T(e).get('highway') == 'traffic_signals' and Point(N[e['id']]).distance(line) < 8]; print('semáforos', len(sinais))
+sinais = [[round(N[e['id']][0], 1), round(N[e['id']][1], 1)] for e in d if e['type'] == 'node' and T(e).get('highway') == 'traffic_signals' and Point(N[e['id']]).distance(line) < 8] + [[round(c, 1) for c in g0]]; print('semáforos', len(sinais))
 along(line, FACE, .06)
 for r in ruas: # frentes das ruas transversais, para a cidade continuar ao fundo
     L = LineString(list(zip(r[1::2], r[2::2])))
