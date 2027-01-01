@@ -86,9 +86,38 @@ $('lista').onclick = e => { const b = e.target.closest('button'); if (!b) return
 $('nome').oninput = e => { opt.name = e.target.value.trim().slice(0, 12) || 'Você'; if (race) race.me.name = opt.name; save(); };
 function applyOpts() { if (race) { race.opt.auto = opt.auto; race.opt.help = opt.help; } document.body.classList.toggle('manual', !opt.auto); $('autobt').setAttribute('aria-pressed', opt.auto); $('mapa').hidden = !opt.map; }
 let back = null;
-const openOpts = () => { snd.initAudio(); snd.click(); back = state; optUI(); $('opcoes').hidden = false; $('opcoes').querySelector('.rol').scrollTop = 0; };
+const openOpts = () => { snd.initAudio(); snd.click(); back = state; $('op-livre').hidden = state !== 'menu'; optUI(); $('opcoes').hidden = false; $('opcoes').querySelector('.rol').scrollTop = 0; };
 $('bt-op').onclick = openOpts; $('p-op').onclick = openOpts;
 $('fechar').onclick = async () => { snd.click(); $('opcoes').hidden = true; if (back === 'menu' && world.q !== Q()) await loadWorld(); };
+
+// ---------- navegação livre ----------
+const lv = { x: 0, z: 0, h: 1.7, y: 0, yaw: 0, pit: 0, vx: 0, vz: 0, fast: false, ptr: new Map(), k: {} };
+async function livre() {
+  if (busy) return; snd.initAudio(); snd.click(); $('opcoes').hidden = true; full(false); if (world.q !== Q() || world.id !== opt.track) await loadWorld();
+  const t = world.track.at(4, P), casa = TRACKS[opt.track].id === 'pocos'; Object.assign(lv, { x: t.x, z: t.z, h: 1.7, yaw: t.h, pit: .03, vx: 0, vz: 0, k: {} }); if (casa) Object.assign(lv, { x: 2.2, z: 7.5, yaw: 1.98, pit: .3 }); lv.y = world.alt(lv.x, lv.z); lv.ptr.clear();
+  cam.clearViewOffset(); screen('livre'); drawMapBase(); snd.musicVol(.15); say('Arraste para olhar');
+}
+$('bt-livre').onclick = livre; $('l-sair').onclick = () => { snd.click(); snd.musicVol(.25); screen('menu'); menuUI(); };
+$('l-rap').onclick = () => { lv.fast = !lv.fast; $('l-rap').setAttribute('aria-pressed', lv.fast); snd.click(); };
+for (const [b, k] of [['l-sobe', 'up'], ['l-desce', 'dn']]) { $(b).addEventListener('pointerdown', e => { e.preventDefault(); try { $(b).setPointerCapture(e.pointerId); } catch {} lv.k[k] = 1; }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $(b).addEventListener(t, () => lv.k[k] = 0); }
+{ const z = $('l-toque'), pad = $('l-pad'), ponto = e => { const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return [x, y]; };
+  const bolinha = (x, y) => pad.firstElementChild.style.transform = `translate(${x * 60}%,${y * 60}%)`;
+  z.addEventListener('pointerdown', e => { e.preventDefault(); try { z.setPointerCapture(e.pointerId); } catch {} const r = pad.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2), anda = d < r.width * .75 && ![...lv.ptr.values()].some(p => p.j), p = { x: e.clientX, y: e.clientY }; if (anda) { p.j = ponto(e); bolinha(...p.j); } lv.ptr.set(e.pointerId, p); });
+  z.addEventListener('pointermove', e => { const p = lv.ptr.get(e.pointerId); if (!p) return; if (p.j) { p.j = ponto(e); bolinha(...p.j); return; } const k = 2.6 / Math.min(vw, vh); lv.yaw += (e.clientX - p.x) * k; lv.pit = clamp(lv.pit + (e.clientY - p.y) * k, -1.5, 1.5); p.x = e.clientX; p.y = e.clientY; });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(t, e => { if (lv.ptr.get(e.pointerId)?.j) bolinha(0, 0); lv.ptr.delete(e.pointerId); }); for (const t of ['touchstart', 'touchmove', 'contextmenu']) z.addEventListener(t, e => e.preventDefault(), { passive: false }); }
+const LK = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'gl', ArrowRight: 'gr', KeyE: 'up', Space: 'up', KeyQ: 'dn', ShiftLeft: 'fast' };
+$('mapa').addEventListener('pointerdown', e => { if (state !== 'livre' || !mp) return; e.preventDefault(); const r = mc.getBoundingClientRect(), a = mp(0, 0), k = a[0] - mp(1, 0)[0], x = (a[0] - (e.clientX - r.left)) / k, z = (a[1] - (e.clientY - r.top)) / k, n = world.track.near(x, z), q = world.track.at(n.i * world.track.ds, P); Object.assign(lv, { x: q.x, z: q.z, yaw: q.h, pit: .05, vx: 0, vz: 0 }); lv.y = world.alt(lv.x, lv.z); });
+function frameLivre(dt) {
+  const j = [...lv.ptr.values()].find(p => p.j)?.j || [0, 0], k = lv.k, f = clamp((k.f ? 1 : 0) - (k.b ? 1 : 0) - j[1], -1, 1), r = clamp((k.r ? 1 : 0) - (k.l ? 1 : 0) + j[0], -1, 1); lv.yaw += ((k.gl ? 1 : 0) - (k.gr ? 1 : 0)) * dt * 1.7;
+  const v = (lv.fast || k.fast ? 24 : 6) * (1 + Math.max(0, lv.h - 4) * .03), s = Math.sin(lv.yaw), c = Math.cos(lv.yaw), a = Math.min(1, dt * 9); lv.vx = lerp(lv.vx, (s * f - c * r) * v, a); lv.vz = lerp(lv.vz, (c * f + s * r) * v, a);
+  const [x0, x1, z0, z1] = world.track.box, n = Math.max(1, Math.ceil(v * dt / .4)), bate = (x, z, h) => world.dentro?.(x, z, h) && !world.dentro(lv.x, lv.z, lv.h);
+  for (let i = 0; i < n; i++) { const x = clamp(lv.x + lv.vx * dt / n, x0 - 160, x1 + 160), z = clamp(lv.z + lv.vz * dt / n, z0 - 160, z1 + 160), m = .45, tx = x + Math.sign(lv.vx) * m, tz = z + Math.sign(lv.vz) * m; if (!bate(tx, lv.z, lv.h)) lv.x = x; if (!bate(lv.x, tz, lv.h)) lv.z = z; }
+  const h = clamp(lv.h + ((k.up ? 1 : 0) - (k.dn ? 1 : 0)) * dt * (5 + lv.h * .35), 1.7, 120); if (!bate(lv.x, lv.z, h) && !(h < lv.h && world.dentro?.(lv.x, lv.z, h))) lv.h = h; lv.y = lerp(lv.y, world.alt(lv.x, lv.z), Math.min(1, dt * 10));
+  cam.position.set(lv.x, lv.y + lv.h, lv.z); const q = Math.cos(lv.pit); cam.lookAt(lv.x + s * q, lv.y + lv.h + Math.sin(lv.pit), lv.z + c * q); cam.fov = vh > vw ? 74 : 62; cam.updateProjectionMatrix(); foco.set(lv.x + s * 14, lv.y, lv.z + c * 14);
+  if (world.spot) { world.spot.position.copy(cam.position); world.spot.target.position.set(lv.x + s * 20, lv.y, lv.z + c * 20); }
+  if (base) { const r = base.r, [x, y] = mp(lv.x, lv.z); mx.setTransform(1, 0, 0, 1, 0, 0); mx.clearRect(0, 0, mc.width, mc.height); mx.drawImage(base, 0, 0); mx.scale(r, r); mx.translate(x, y); mx.rotate(-lv.yaw); mx.fillStyle = '#ffd21a'; mx.strokeStyle = '#16130f'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, -10); mx.lineTo(7, 7); mx.lineTo(0, 3.5); mx.lineTo(-7, 7); mx.closePath(); mx.fill(); mx.stroke(); }
+}
+const foco = new THREE.Vector3();
 
 // ---------- tela cheia ----------
 const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -146,9 +175,10 @@ zone.addEventListener('pointermove', e => { if (inp.ptr.has(e.pointerId)) { inp.
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, e => { inp.ptr.delete(e.pointerId); paint(); });
 for (const t of ['touchstart', 'touchmove', 'contextmenu']) zone.addEventListener(t, e => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('opcoes').hidden) $('fechar').click(); else if (state === 'race') pause(true); else if (state === 'pausa') pause(false); return; }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('opcoes').hidden) $('fechar').click(); else if (state === 'livre') $('l-sair').click(); else if (state === 'race') pause(true); else if (state === 'pausa') pause(false); return; }
+  if (state === 'livre' && LK[e.code]) { lv.k[LK[e.code]] = 1; e.preventDefault(); return; }
   if (state === 'menu' && $('opcoes').hidden) { if (e.code === 'ArrowLeft') swap(-1); if (e.code === 'ArrowRight') swap(1); return; } if (state === 'race' && KEY[e.code]) { inp.keys[KEY[e.code]] = true; paint(); e.preventDefault(); } });
-addEventListener('keyup', e => { if (KEY[e.code]) { inp.keys[KEY[e.code]] = false; paint(); } });
+addEventListener('keyup', e => { if (LK[e.code]) lv.k[LK[e.code]] = 0; if (KEY[e.code]) { inp.keys[KEY[e.code]] = false; paint(); } });
 
 // ---------- HUD ----------
 const mc = $('mapa'), mx = mc.getContext('2d'); let base = null, mp = null;
@@ -183,14 +213,14 @@ function frameRace(dt) {
   if (me.end !== null && state === 'race' && (endT -= dt) <= 0) results();
 }
 // resolução adaptativa para manter a fluidez
-let ft = 16, slow = 0; function adapt(dt) { ft = lerp(ft, dt * 1000, .05); if (opt.quality !== 'auto' || state !== 'race') return; slow += dt; if (slow < 1.2) return; slow = 0; if (ft > 23 && dpr > .7) dpr = Math.max(.7, dpr * .86); else if (ft > 30 && renderer.shadowMap.enabled && dpr <= .7) { renderer.shadowMap.enabled = false; world.sun.castShadow = false; } else if (ft < 17.4 && dpr < dprMax) dpr = Math.min(dprMax, dpr * 1.06); else return; renderer.setPixelRatio(dpr); renderer.setSize(vw, vh, false); }
+let ft = 16, slow = 0; function adapt(dt) { ft = lerp(ft, dt * 1000, .05); if (opt.quality !== 'auto' || state !== 'race' && state !== 'livre') return; slow += dt; if (slow < 1.2) return; slow = 0; if (ft > 23 && dpr > .7) dpr = Math.max(.7, dpr * .86); else if (ft > 30 && renderer.shadowMap.enabled && dpr <= .7) { renderer.shadowMap.enabled = false; world.sun.castShadow = false; } else if (ft < 17.4 && dpr < dprMax) dpr = Math.min(dprMax, dpr * 1.06); else return; renderer.setPixelRatio(dpr); renderer.setSize(vw, vh, false); }
 function loop(now) {
   requestAnimationFrame(loop); if (!world || busy) { clock = now; return; } const dt = clock ? Math.min(.1, (now - clock) / 1000) : .016; clock = now; if (dt <= 0) return; if (state === 'pausa') return;
-  time += dt; if (race) frameRace(dt); else if (hero) setCamMenu();
+  time += dt; if (state === 'livre') frameLivre(dt); else if (race) frameRace(dt); else if (hero) setCamMenu();
   for (const d of dust) if (d.l > 0) { d.l -= dt * 1.5; d.s.position.addScaledVector(d.v, dt); if (d.k === 2) { d.v.y -= 12 * dt; d.s.material.opacity = 1; } else { d.s.scale.addScalar(dt * 3); d.s.material.opacity = Math.max(0, d.l) * .5; } if (d.l <= 0) d.s.visible = false; }
-  world.update(time, (race ? race.me.car : hero).group.position); renderer.render(world.scene, cam); adapt(dt);
+  world.update(time, state === 'livre' ? foco : (race ? race.me.car : hero).group.position); renderer.render(world.scene, cam); adapt(dt);
 }
-window.corrida = { cam, get state() { return state; }, get race() { return race; }, get world() { return world; }, renderer, opt, snd };
+window.corrida = { cam, lv, get state() { return state; }, get race() { return race; }, get world() { return world; }, renderer, opt, snd };
 snd.setSound(opt.sound); snd.setMusic(opt.music); snd.setVoice(opt.voice); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); menuUI(); applyOpts();
 await Promise.race([document.fonts?.load?.('900 40px Saira') ?? 0, new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 await loadWorld(); screen('menu'); requestAnimationFrame(loop);

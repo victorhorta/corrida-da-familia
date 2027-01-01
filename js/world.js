@@ -183,7 +183,7 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   const obj = new THREE.Object3D(), mat4 = (x, y, z, s = 1, ry = 0, sy = s) => { obj.position.set(x, y, z); obj.rotation.set(0, ry, 0); obj.scale.set(s, sy, s); obj.updateMatrix(); return obj.matrix.clone(); };
   // ---------- outdoors da Casa Lúdica Moema ----------
   const cl = (await Promise.all([0, 1, 2, 3, 4].map(i => ph(`outdoor${i}.webp`)))).map(m => track(new THREE.MeshStandardMaterial({ map: m, roughness: .55, emissive: 0xffffff, emissiveMap: m, emissiveIntensity: city ? .62 : .06, envMapIntensity: .5 }))), outs = []; let arch = 0;
-  let cull = null; if (real) { const r = await buildPocos({ G, tk, q, ph, add, M, own, track, place, inst, mat4, surf: height, cl, wd, hw, treeGeo, leafMat, step, ribbon, prop, asf, cx, cz, W, local: (x, z) => Math.abs(x - cx) < W / 2 - 40 && Math.abs(z - cz) < W / 2 - 40 }); outs.push(...r.outs); cull = r.cull; }
+  let cull = null, dentro = null; if (real) { const r = await buildPocos({ G, tk, q, ph, add, M, own, track, place, inst, mat4, surf: height, cl, wd, hw, treeGeo, leafMat, step, ribbon, prop, asf, grama: grass, cx, cz, W, local: (x, z) => Math.abs(x - cx) < W / 2 - 40 && Math.abs(z - cz) < W / 2 - 40 }); outs.push(...r.outs); cull = r.cull; dentro = r.dentro; }
   { const bw = city ? 10 : 12, bh = bw / 2, st = M({ color: 0x3a3f46, metalness: .6, roughness: .45 }), face = track(new THREE.PlaneGeometry(bw, bh)), n = Math.max(4, Math.round((tk.L - 200) / 170)), v = new THREE.Vector3();
     for (let i = 0; i < n && !real; i++) { const s0 = 115 + (tk.L - 215) * i / (n - 1); let ok = null;
       for (let t = 0; t < 17 && !ok; t++) for (const flip of [1, -1]) { const s = s0 + Math.ceil(t / 2) * 9 * (t % 2 ? 1 : -1), p = tk.at(s); if (s < 85 || s > tk.L - 85) continue; const k = tk.at(s + 12).k, sd = (Math.abs(k) > .003 ? (k > 0 ? -1 : 1) : i % 2 ? 1 : -1) * flip, d = sd * (wd + bw / 2 + 1), x = p.x - Math.cos(p.h) * d, z = p.z + Math.sin(p.h) * d; // do lado de fora da curva, de frente para quem vem
@@ -250,7 +250,7 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   await step(.95);
   prop.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   const snap = new THREE.Vector3();
-  return { scene: G, track: tk, outs, arch, theme: th, sun, spot, night: !!th.night,
+  return { scene: G, track: tk, dentro, alt: (x, z) => Math.max(height(x, z) + (real ? .2 : .1), beach ? .3 : -1e9), outs, arch, theme: th, sun, spot, night: !!th.night,
     update(t, f, s = 1) { cull?.(f); windT.value = t % 3600; // luz acompanha o jogador
       const g = sb * 2 / sun.shadow.mapSize.x * 4; snap.set(Math.round(f.x / g) * g, f.y, Math.round(f.z / g) * g); sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(sd, 130); if (wn) wn.offset.set(t * .006, t * .009); },
     setExposure(r) { r.toneMappingExposure = th.exp; },

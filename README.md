@@ -6,6 +6,7 @@ Jogo de corrida 3D que roda no navegador do celular, feito para crianças pequen
 - 8 carros: Falcão, Joaninha, Pimenta, Trilha, Touro, Raio, Trovão e Gigante (5 cores cada)
 - Largada sempre em último, 3 voltas por padrão, mapa, velocímetro e classificação final
 - Música original por pista, gritos em inglês gravados por pessoas ("Oh my god!", "Faaah!", "Woohoo!", "Let's go!") e outdoors da Casa Lúdica Moema
+- Navegação livre (em Opções): andar ou voar pela pista e olhar para qualquer lado; no teclado, WASD, setas, Q e E
 - Opções: aceleração automática, ajuda na direção, dificuldade, voltas, adversários, câmera, mapa, som, música, gritos, qualidade e nome do piloto
 
 ## Rodar
@@ -40,5 +41,9 @@ A volta tem 1,95 km e segue as ruas e mãos reais: Rio Grande do Sul (largada na
 
 - Ruas, praças, contornos de prédios e monotrilho: © colaboradores do OpenStreetMap, licença [ODbL](https://www.openstreetmap.org/copyright). `js/pocos.js` é uma base derivada, sob a mesma licença.
 - Relevo e serras: NASA SRTM, via OpenTopoData.
+- Números das casas, prédios e nomes das lojas: IBGE, Censo 2022 (CNEFE). O CSV não fica no repositório. Nomes de pessoas não viram letreiro.
+- Rio Grande do Sul, 1649 e vizinhos: modelados à mão a partir de fotos da rua (julho de 2026). As fotos não são usadas como textura.
+- Semáforos: só nos cruzamentos onde o OpenStreetMap registra um.
+- Logotipos do Itaú e do Banco do Brasil: Wikimedia Commons. Arcos do McDonald's: Simple Icons. As outras marcas são letreiros nas cores de cada uma. As marcas pertencem aos seus donos.
 - Aparência da Basílica e das ruas: modelada olhando fotos livres do Wikimedia Commons (Marciojpamaral, NayaraRN e acervo Panoramio). Nenhuma foto foi copiada para o jogo.
-- É estimativa: a posição exata do nº 1649, a altura da maioria dos prédios e as fachadas. Onde o mapa não tem contorno, os lotes foram preenchidos com construções inventadas. Os nomes das lojas são genéricos.
+- É estimativa: as fachadas fora do quarteirão do nº 1649, a altura de boa parte dos prédios e a largura dos lotes. Onde não há contorno nem endereço, os lotes foram preenchidos com construções inventadas.
