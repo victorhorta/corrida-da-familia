@@ -168,7 +168,7 @@ def room(x, d=.19, g=.16): # ambiente curto
 if __name__ == '__main__':
     name, out, vd = sys.argv[1:4]; import scipy.io.wavfile as wf, glob, os
     V = {os.path.basename(f)[:-4]: wf.read(f)[1].astype(float) / 32768 for f in glob.glob(vd + '/m_*.wav')}
-    V['mapa'] = lambda n: [(30.5, 'm_woohoo0', .9), (62, 'm_yeah0', .9), (78.5, 'm_woohoo1', .6), (94, 'm_gotthis0', .9), (98, 'm_yeah0', .8), (102, 'm_woohoo0', .8), (106, 'm_comeon1', .8), (110, 'm_awesome0', .95), (126, 'm_letsgo1' if n != 'cidade' else 'm_noway0', .95)]
+    V['mapa'] = lambda n: [(30.5, 'm_woohoo0', .9), (62, 'm_yeah0', .9), (78.5, 'm_woohoo1', .6), (94, 'm_omg0', .95), (98, 'm_yeah0', .8), (102, 'm_woohoo0', .8), (106, 'm_comeon1', .8), (110, 'm_awesome0', .95), (126, 'm_letsgo1' if n != 'cidade' else 'm_omg0', .95)]
     m = song(name, V); G = {'bat': -13.5, 'prato': -25, 'baixo': -15.5, 'guit': -18, 'funk': -23, 'orgao': -23, 'metal': -19, 'solo': -16.5, 'voz': -11.5} # volume de cada grupo enquanto toca (dB)
     mix = np.zeros((2, m.n)); W = int(.05 * SR)
     for b, x in sorted(m.t.items(), key=lambda q: q[0] == 'voz'):
