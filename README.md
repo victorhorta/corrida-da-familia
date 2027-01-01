@@ -44,6 +44,7 @@ A volta tem 1,95 km e segue as ruas e mãos reais: Rio Grande do Sul (largada na
 - Números das casas, prédios e nomes das lojas: IBGE, Censo 2022 (CNEFE). O CSV não fica no repositório. Nomes de pessoas não viram letreiro.
 - Rio Grande do Sul, 1649 e vizinhos: modelados à mão a partir de fotos da rua (julho de 2026). As fotos não são usadas como textura.
 - Academia Biohealth e Drogaria Americana, na esquina com a Rio Grande do Norte: posição pelo Censo e fotos da rua, fachadas e logotipos redesenhados à mão.
+- McDonald's, Magazine Luiza, Drogasil e Itaú, na esquina da Assis com a Prefeito Chagas: contornos do OpenStreetMap, fachadas e logotipos redesenhados a partir de fotos da rua.
 - Semáforos: só nos cruzamentos onde o OpenStreetMap registra um, mais o da Rio Grande do Norte, visto nas fotos.
 - Logotipos do Itaú e do Banco do Brasil: Wikimedia Commons. Arcos do McDonald's: Simple Icons. As outras marcas são letreiros nas cores de cada uma. As marcas pertencem aos seus donos.
 - Aparência da Basílica e das ruas: modelada olhando fotos livres do Wikimedia Commons (Marciojpamaral, NayaraRN e acervo Panoramio). Nenhuma foto foi copiada para o jogo.

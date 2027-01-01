@@ -119,6 +119,12 @@ def letreiro(t):
         if t.startswith(a): return b
     return ' '.join(ACENTO.get(w, w) for w in t.split())[:26].strip()
 lojas = []; nums = []; usados = 0
+# esquina da Assis com a Prefeito Chagas: contornos do OpenStreetMap ajustados ao alinhamento, com os cantos chanfrados das fotos
+g1 = cross(AF, 'Rua Prefeito Chagas'); vn, vl = (.163, -.987), (.987, .163); e1 = lambda c: Polygon([(g1[0] + vn[0] * a + vl[0] * b, g1[1] + vn[1] * a + vl[1] * b) for a, b in c])
+arco = [(-13.5 + 5.5 * math.sin(t * math.pi / 16), 15.2 - 5.5 * math.cos(t * math.pi / 16)) for t in range(9)]
+quatro = [(e1([(7.6, -13.2), (11, -9.7), (19.7, -9.7), (19.7, -25), (7.6, -25)]), 17, 3), (e1([(-9.6, -14.7), (-14.6, -9.7), (-29, -9.7), (-29, -26), (-9.6, -26)]), 18, 2), (e1([(-33.5, 9.7), *arco, (-8, 27), (-33.5, 27)]), 19, 2), (e1([(9.4, 9.7), (29, 9.7), (29, 43), (9.4, 43)]), 20, 2)]
+out = [o for o in out if all(o[0].intersection(g).area < .25 * o[0].area for g, k, lv in quatro)] # saem as caixas genéricas
+for o in quatro: fill.append(o); big = big.union(o[0].buffer(.15))
 # Academia Biohealth: esquina noroeste da Rio Grande do Sul com a Rio Grande do Norte (Censo: quadra 5, faces 2 e 3; fachada conferida com fotos)
 g0 = cross(RG, 'Rua Rio Grande do Norte'); un, uo = (.172, -.985), (-.987, -.158); bio = Polygon([(g0[0] + un[0] * a + uo[0] * b, g0[1] + un[1] * a + uo[1] * b) for a, b in ((7.8, 9.7), (30.8, 9.7), (30.8, 39.7), (7.8, 39.7))])
 fill.append((bio, 14, 2)); big = big.union(bio.buffer(.15))
@@ -179,6 +185,7 @@ for e in d:
     if c.distance(line) > 42: continue
     q = line.interpolate(line.project(c)); l = c.distance(q); p = [round(q.x + (c.x - q.x) / l * FACE, 1), round(q.y + (c.y - q.y) / l * FACE, 1)]
     lojas = [o for o in lojas if not (math.hypot(o[0] - p[0], o[1] - p[1]) < (40 if o[2] == nm else 5))]; lojas.append([*p, nm]); print(nm, p, round(l))
+lojas = [o for o in lojas if not (o[2] in ('DROGASIL', 'ITAÚ', "McDONALD'S", 'MAGALU') and math.hypot(o[0] - g1[0], o[1] - g1[1]) < 40)] # já estão nas fachadas
 sinais = [[round(N[e['id']][0], 1), round(N[e['id']][1], 1)] for e in d if e['type'] == 'node' and T(e).get('highway') == 'traffic_signals' and Point(N[e['id']]).distance(line) < 8] + [[round(c, 1) for c in g0]]; print('semáforos', len(sinais))
 along(line, FACE, .06)
 for r in ruas: # frentes das ruas transversais, para a cidade continuar ao fundo
