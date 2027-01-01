@@ -5,7 +5,8 @@ Jogo de corrida 3D que roda no navegador do celular, feito para crianças pequen
 - 3 pistas: Ilha do Sol, Serra Dourada e Cidade Neon
 - 8 carros: Falcão, Joaninha, Pimenta, Trilha, Touro, Raio, Trovão e Gigante (5 cores cada)
 - Largada sempre em último, 3 voltas por padrão, mapa, velocímetro e classificação final
-- Opções: aceleração automática, ajuda na direção, dificuldade, voltas, adversários, câmera, mapa, som, qualidade e nome do piloto
+- Música original por pista, gritos em inglês ("Oh yeah!", "Oh my god!") e outdoors da Casa Lúdica Moema
+- Opções: aceleração automática, ajuda na direção, dificuldade, voltas, adversários, câmera, mapa, som, música, gritos, qualidade e nome do piloto
 
 ## Rodar
 
@@ -28,3 +29,5 @@ Para publicar no GitHub Pages: Settings > Pages > Deploy from a branch > `main` 
 Testes: `npm test` simula corridas completas. `test/play.cjs` e `test/ui.cjs` usam Playwright com a pasta servida em `127.0.0.1:8123`.
 
 `lib/` traz o Three.js 0.186.1 (MIT); `tex/grass.jpg` e `tex/water.jpg` vêm dos exemplos do Three.js. As demais fotos em `tex/` são do Poly Haven (CC0), inclusive a folhagem das árvores (`folhas`, `pinho` e `moita`), renderizada a partir dos modelos island_tree_02, fir_sapling e fern_02.
+
+As músicas (`som/praia.mp3`, `serra.mp3`, `cidade.mp3`) são originais, geradas por `tools/musica.py`. As vozes foram sintetizadas com o modelo Kokoro-82M (Apache-2.0). Logo e fotos dos outdoors (`tex/outdoor*.webp`) pertencem à Casa Lúdica e aos respectivos fabricantes.

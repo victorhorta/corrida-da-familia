@@ -63,3 +63,5 @@ input{font:700 17px Saira,Arial,sans-serif;width:180px;height:46px;border:2px so
 .manual .ctl{width:80px}.manual #c-dir{left:calc(108px + var(--sl))}.manual #c-freio{width:66px;right:calc(108px + var(--sr))}.ctl{bottom:calc(112px + var(--sb))}#h-top{top:calc(76px + var(--st));left:calc(12px + var(--sl));transform:none}#luzes{top:calc(150px + var(--st))}.pista small{display:block}#rank li{grid-template-columns:36px 20px minmax(0,1fr) auto}#rank .cr{display:none}}
 @media(prefers-reduced-motion:reduce){#msg.on{animation-timing-function:step-end}}
 @media(max-height:345px) and (min-aspect-ratio:115/100){.pista{min-height:44px}.pista svg{width:34px;height:34px}#pistas{gap:4px}#jogar{min-height:50px}}
+@media(max-height:300px) and (min-aspect-ratio:115/100){#pistas{flex-direction:row}.pista{flex:1 1 0;min-width:0;min-height:62px;flex-direction:column;justify-content:center;gap:0;padding:3px;text-align:center;font-size:13px;line-height:1.1}.pista b{font-size:13px;line-height:1.1}.pista svg{width:26px;height:26px}}
+@media(max-width:620px) and (min-aspect-ratio:115/100){#h-top{margin-left:38px}}

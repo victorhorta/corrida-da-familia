@@ -11,7 +11,7 @@ const $ = i => document.getElementById(i), clamp = (x, a, b) => Math.min(b, Math
 const mobile = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 // ---------- opções ----------
-const DEF = { car: 0, color: {}, track: 0, laps: 3, rivals: 5, level: 'facil', auto: true, help: 'muita', cam: 'longe', quality: 'auto', sound: true, map: true, name: 'Você', best: {} };
+const DEF = { car: 0, color: {}, track: 0, laps: 3, rivals: 5, level: 'facil', auto: true, help: 'muita', cam: 'longe', quality: 'auto', sound: true, music: true, voice: true, map: true, name: 'Você', best: {} };
 let opt = { ...DEF }; try { opt = { ...DEF, ...JSON.parse(localStorage.getItem('corrida') || '{}') }; } catch {}
 opt.car = clamp(opt.car | 0, 0, CARS.length - 1); opt.track = clamp(opt.track | 0, 0, TRACKS.length - 1); if (!LEVEL[opt.level]) opt.level = 'facil';
 const save = () => { try { localStorage.setItem('corrida', JSON.stringify(opt)); } catch {} };
@@ -24,7 +24,9 @@ const OPTS = [
   ['rivals', 'Adversários', '', [[1, '1'], [3, '3'], [5, '5'], [7, '7']]],
   ['cam', 'Câmera', 'Sempre atrás do carro.', [['perto', 'Perto'], ['longe', 'Longe']]],
   ['map', 'Mapa na tela', '', [[true, 'Ligado'], [false, 'Desligado']]],
-  ['sound', 'Som', '', [[true, 'Ligado'], [false, 'Desligado']]],
+  ['sound', 'Som', 'Liga ou desliga tudo.', [[true, 'Ligado'], [false, 'Desligado']]],
+  ['music', 'Música', '', YN],
+  ['voice', 'Gritos', 'Oh yeah! Oh my god!', [[true, 'Ligados'], [false, 'Desligados']]],
   ['quality', 'Qualidade da imagem', 'Se travar, escolha Baixa.', [['auto', 'Auto'], ['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']]],
 ];
 
@@ -60,7 +62,7 @@ function pose(car, s, d, a = 0, roll = 0, pitch = 0) { const p = world.track.at(
 // ---------- menu ----------
 function outline(def, px) { const t = makeTrack(def), [a, b, c, d] = t.box, k = (px - 16) / Math.max(b - a, d - c); let s = ''; for (let i = 0; i < t.N; i += 4) s += (i ? 'L' : 'M') + (px / 2 - (t.X[i] - (a + b) / 2) * k).toFixed(1) + ' ' + (px / 2 - (t.Z[i] - (c + d) / 2) * k).toFixed(1); return s + 'Z'; }
 $('pistas').innerHTML = TRACKS.map((t, i) => `<button class="pista ${t.id}" id="pista-${t.id}" data-i="${i}"><svg viewBox="0 0 72 72" aria-hidden="true"><path d="${outline(t, 72)}"/></svg><span><b>${t.name}</b><small>${t.sub}</small></span></button>`).join('');
-$('pistas').onclick = async e => { const b = e.target.closest('button'); if (!b || busy || +b.dataset.i === opt.track) return; snd.initAudio(); snd.click(); opt.track = +b.dataset.i; save(); menuUI(); await loadWorld(); };
+$('pistas').onclick = async e => { const b = e.target.closest('button'); if (!b || busy || +b.dataset.i === opt.track) return; snd.initAudio(); snd.click(); opt.track = +b.dataset.i; snd.music(TRACKS[opt.track].id, .25); save(); menuUI(); await loadWorld(); };
 function menuUI() {
   const c = CARS[opt.car]; $('carro-nome').textContent = c.name; $('carro-tipo').textContent = c.kind;
   $('barras').innerHTML = ['Velocidade', 'Arranque', 'Curva'].map((n, i) => `<div><span>${n}</span><i><u style="width:${c.stat[i] * 20}%"></u></i></div>`).join('');
@@ -80,7 +82,7 @@ function screen(s) { state = s; document.body.dataset.s = s; }
 
 // ---------- painel de opções ----------
 function optUI() { $('lista').innerHTML = OPTS.map(([k, t, h, v]) => `<div class="op" role="group" aria-label="${t}"><div><b>${t}</b>${h ? `<small>${h}</small>` : ''}</div><div class="seg">${v.map(([x, l], i) => `<button id="op-${k}-${i}" data-k="${k}" data-i="${i}" aria-pressed="${opt[k] === x}">${l}</button>`).join('')}</div></div>`).join(''); $('nome').value = opt.name; }
-$('lista').onclick = e => { const b = e.target.closest('button'); if (!b) return; snd.initAudio(); const o = OPTS.find(o => o[0] === b.dataset.k); opt[o[0]] = o[3][b.dataset.i][0]; if (o[0] === 'sound') snd.setSound(opt.sound); snd.click(); save(); optUI(); menuUI(); applyOpts(); document.getElementById(b.id)?.focus({ preventScroll: true }); };
+$('lista').onclick = e => { const b = e.target.closest('button'); if (!b) return; snd.initAudio(); const o = OPTS.find(o => o[0] === b.dataset.k); opt[o[0]] = o[3][b.dataset.i][0]; if (o[0] === 'sound') snd.setSound(opt.sound); snd.setMusic(opt.music); snd.setVoice(opt.voice); snd.click(); save(); optUI(); menuUI(); applyOpts(); document.getElementById(b.id)?.focus({ preventScroll: true }); };
 $('nome').oninput = e => { opt.name = e.target.value.trim().slice(0, 12) || 'Você'; if (race) race.me.name = opt.name; save(); };
 function applyOpts() { if (race) { race.opt.auto = opt.auto; race.opt.help = opt.help; } document.body.classList.toggle('manual', !opt.auto); $('autobt').setAttribute('aria-pressed', opt.auto); $('mapa').hidden = !opt.map; }
 let back = null;
@@ -104,28 +106,28 @@ function start() {
   racers.push({ me: true, name: opt.name, spec: CARS[opt.car], color: colorOf(opt.car), car: makeCar(CARS[opt.car].id, colorOf(opt.car)) });
   racers.forEach(r => { world.scene.add(r.car.group); r.roll = r.pitch = 0; });
   race = new Race(world.track, racers, { laps: opt.laps, auto: opt.auto, help: opt.help, level: opt.level }, {
-    bump: crash, lap: n => say(n === opt.laps ? 'Última volta!' : `Volta ${n}`), finish: c => { if (c.me) ended(); } });
-  snd.fade(1); snd.prepare(racers.map(r => r.spec)); place = race.cars.length; inp.keys = {}; cd = 4.2; camYaw = null; cam.clearViewOffset(); $('fim').hidden = $('pausa').hidden = true; $('luzes').dataset.n = 0; $('luzes').hidden = false; $('msg').className = ''; applyOpts(); hud(true); screen('race');
+    bump: crash, lap: n => { say(n === opt.laps ? 'Última volta!' : `Volta ${n}`); snd.shout(n === opt.laps ? 'final' : 'comeon', 0, true); }, finish: c => { if (c.me) ended(); } });
+  snd.fade(1); snd.music(TRACKS[opt.track].id, .4, true); snd.prepare(racers.map(r => r.spec)); place = race.cars.length; inp.keys = {}; cd = 4.2; camYaw = null; cam.clearViewOffset(); $('fim').hidden = $('pausa').hidden = true; $('luzes').dataset.n = 0; $('luzes').hidden = false; $('msg').className = ''; applyOpts(); hud(true); screen('race');
 }
 // batida: som, tremida e faíscas no ponto de contato
-function crash(v, a, b) { const g = a.car.group.position, m = race.me.car.group.position, mine = a.me || b?.me, k = mine ? 1 : 1 / (1 + g.distanceTo(m) / 7); if (k > .12) snd.crash(v * k, !b); if (mine) shake = Math.max(shake, Math.min(.6, v * .8)); if (k < .2) return;
+function crash(v, a, b) { const g = a.car.group.position, m = race.me.car.group.position, mine = a.me || b?.me, k = mine ? 1 : 1 / (1 + g.distanceTo(m) / 7); if (k > .12) snd.crash(v * k, !b); if (mine) { shake = Math.max(shake, Math.min(.6, v * .8)); if (v > .5) snd.shout('omg', 9); else if (v > .3) snd.shout(['watch', 'omg'], 14); } if (k < .2) return;
   const h = b ? b.car.group.position : null; for (let i = 0; i < 3 + v * 9; i++) { const d = dust[di = (di + 1) % dust.length]; d.l = .5 + Math.random() * .4; d.k = 2; d.s.visible = true; if (h) d.s.position.lerpVectors(g, h, .5); else { const r = world.track.at(a.s, P), s = Math.sign(a.d) * .95; d.s.position.set(g.x - Math.cos(r.h) * s, g.y, g.z + Math.sin(r.h) * s); } d.s.position.y += .45 + Math.random() * .3; const r = a.car.group.rotation.y, q = a.v * .75; d.v.set(Math.sin(r) * q + (Math.random() - .5) * 7, 1.5 + Math.random() * 3.5, Math.cos(r) * q + (Math.random() - .5) * 7); d.s.material.color.set(Math.random() < .5 ? 0xffd27a : 0xff8a2a).multiplyScalar(2.2); d.s.scale.setScalar(.1 + Math.random() * .12); } }
 let place = 0, shake = 0, camYaw = null, endT = 0;
 function say(t, c = '') { const m = $('msg'); m.textContent = t; m.className = ''; void m.offsetWidth; m.className = 'on ' + c; }
-function ended() { const i = race.results().findIndex(r => r.c.me); say(i === 0 ? 'Campeão!' : 'Chegada!', 'big'); snd.win(i < 3); endT = 3.4; if (i < 3 && !calm) confetti(); document.body.classList.add('fimv'); }
+function ended() { const i = race.results().findIndex(r => r.c.me); say(i === 0 ? 'Campeão!' : 'Chegada!', 'big'); snd.win(i < 3); setTimeout(() => snd.shout(i === 0 ? 'youwin' : i < 3 ? 'awesome' : 'woohoo', 0, true), 500); if (i < 3) setTimeout(() => snd.shout('ohyeah', 0, true), 1900); endT = 3.4; if (i < 3 && !calm) confetti(); document.body.classList.add('fimv'); }
 const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0').replace('.', ',')}`;
 function results() {
   const r = race.results(), i = r.findIndex(x => x.c.me), key = TRACKS[opt.track].id + opt.laps + opt.level, t = r[i].t, rec = !opt.best[key] || t < opt.best[key]; if (rec) { opt.best[key] = t; save(); }
   $('fim-t').textContent = i === 0 ? 'Você venceu!' : i < 3 ? `Pódio! ${i + 1}º lugar` : `${i + 1}º lugar`; $('fim-s').textContent = `${TRACKS[opt.track].name}, ${opt.laps} ${opt.laps > 1 ? 'voltas' : 'volta'}. ${rec ? 'Novo recorde' : 'Recorde'}: ${fmt(opt.best[key])}`;
   const ol = $('rank'); ol.replaceChildren(...r.map((x, j) => { const li = document.createElement('li'); if (x.c.me) li.className = 'eu'; for (const [c, v] of [['pos', `${j + 1}º`], ['cor', ''], ['nm', x.c.name], ['cr', x.c.spec.name], ['tp', j ? '+' + (x.t - r[0].t).toFixed(1).replace('.', ',') + ' s' : fmt(x.t)]]) { const s = document.createElement('span'); s.className = c; s.textContent = v; if (c === 'cor') s.style.background = x.c.color; li.append(s); } return li; }));
-  $('fim').hidden = false; screen('fim'); snd.fade(.35);
+  $('fim').hidden = false; screen('fim'); snd.fade(.35); snd.musicVol(.25);
 }
-const toMenu = async () => { snd.quiet(); document.body.classList.remove('fimv'); $('fim').hidden = $('pausa').hidden = true; clearCars(); screen('menu'); menuUI(); if (world.q !== Q() || world.id !== opt.track) await loadWorld(); else showHero(); };
+const toMenu = async () => { snd.quiet(); snd.music(TRACKS[opt.track].id, .25); document.body.classList.remove('fimv'); $('fim').hidden = $('pausa').hidden = true; clearCars(); screen('menu'); menuUI(); if (world.q !== Q() || world.id !== opt.track) await loadWorld(); else showHero(); };
 const again = () => { document.body.classList.remove('fimv'); start(); };
 $('jogar').onclick = () => { if (busy) return; snd.initAudio(); snd.setSound(opt.sound); snd.click(); full(false); start(); };
 $('f-de-novo').onclick = () => { snd.click(); again(); }; $('f-menu').onclick = () => { snd.click(); toMenu(); };
 $('f-prox').onclick = async () => { if (busy) return; snd.click(); opt.track = (opt.track + 1) % TRACKS.length; save(); menuUI(); $('fim').hidden = true; await loadWorld(); again(); };
-const pause = v => { if (v && state !== 'race') return; $('pausa').hidden = !v; screen(v ? 'pausa' : 'race'); clock = 0; inp.ptr.clear(); inp.keys = {}; paint(); if (v) snd.quiet(); };
+const pause = v => { if (v && state !== 'race') return; $('pausa').hidden = !v; screen(v ? 'pausa' : 'race'); clock = 0; inp.ptr.clear(); inp.keys = {}; paint(); if (v) snd.quiet(); snd.musicVol(v ? .12 : .4); };
 $('bt-pausa').onclick = () => { snd.click(); pause(true); }; $('p-cont').onclick = () => { snd.click(); pause(false); }; $('p-rec').onclick = () => { snd.click(); again(); }; $('p-menu').onclick = () => { snd.click(); toMenu(); };
 $('autobt').onclick = () => { opt.auto = !opt.auto; save(); applyOpts(); snd.click(); say(opt.auto ? 'Aceleração automática' : 'Use o pedal verde'); };
 $('bt-buz').onclick = () => snd.horn();
@@ -156,7 +158,7 @@ function drawMapBase() { if (!world) return; const t = world.track, S = Math.rou
 function drawMap() { if (!base || !opt.map) return; const r = base.r; mx.setTransform(1, 0, 0, 1, 0, 0); mx.clearRect(0, 0, mc.width, mc.height); mx.drawImage(base, 0, 0); mx.scale(r, r);
   for (const c of race.cars) { const g = c.car.group.position, [x, y] = mp(g.x, g.z); if (c.me) { const h = c.car.group.rotation.y; mx.save(); mx.translate(x, y); mx.rotate(-h); mx.fillStyle = '#ffd21a'; mx.strokeStyle = '#16130f'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, -10); mx.lineTo(7, 7); mx.lineTo(0, 3.5); mx.lineTo(-7, 7); mx.closePath(); mx.fill(); mx.stroke(); mx.restore(); } else { mx.fillStyle = c.color; mx.strokeStyle = '#16130f'; mx.lineWidth = 1.5; mx.beginPath(); mx.arc(x, y, 4.2, 0, 7); mx.fill(); mx.stroke(); } } }
 let last = {}; const set = (id, v) => { if (last[id] !== v) { last[id] = v; $(id).textContent = v; } };
-function hud(force) { if (force) last = {}; const me = race.me, r = race.rank(), p = r.indexOf(me) + 1, v = Math.round(me.v * KMH); if (race.go && me.end === null && p < place) snd.passed(); place = p; set('h-pos', p + 'º'); set('h-de', 'de ' + race.cars.length); set('h-volta', `${clamp(Math.floor(me.s / race.L) + 1, 1, opt.laps)}/${opt.laps}`); set('h-tempo', fmt(me.end ?? race.t).slice(0, -1)); set('h-vel', v); $('arco').style.strokeDashoffset = 188.5 * (1 - clamp(me.v / (race.lv.v * 1.06), 0, 1)); drawMap(); }
+function hud(force) { if (force) last = {}; const me = race.me, r = race.rank(), p = r.indexOf(me) + 1, v = Math.round(me.v * KMH); if (race.go && me.end === null && p < place) { snd.passed(); snd.shout(...(p === 1 ? ['numone', 15] : [['ohyeah', 'ohyeah', 'awesome', 'woohoo', 'yeah'], 6])); } place = p; set('h-pos', p + 'º'); set('h-de', 'de ' + race.cars.length); set('h-volta', `${clamp(Math.floor(me.s / race.L) + 1, 1, opt.laps)}/${opt.laps}`); set('h-tempo', fmt(me.end ?? race.t).slice(0, -1)); set('h-vel', v); $('arco').style.strokeDashoffset = 188.5 * (1 - clamp(me.v / (race.lv.v * 1.06), 0, 1)); drawMap(); }
 
 // ---------- confete ----------
 function confetti() { const c = $('confete'), x = c.getContext('2d'); c.width = vw; c.height = vh; c.hidden = false; const C = ['#e10f1f', '#ffd21a', '#ffffff', '#1f8fff', '#31b55a'], b = Array.from({ length: 130 }, (_, i) => ({ x: Math.random() * vw, y: -Math.random() * vh, v: 110 + Math.random() * 160, w: 6 + Math.random() * 7, r: Math.random() * 6, k: C[i % 5] })), t0 = performance.now(); let l = t0; const f = t => { const d = Math.min(.05, (t - l) / 1000); l = t; x.clearRect(0, 0, vw, vh); for (const q of b) { q.y += q.v * d; q.r += d * 5; x.save(); x.translate(q.x + Math.sin(q.r) * 14, q.y); x.rotate(q.r); x.fillStyle = q.k; x.fillRect(-q.w / 2, -q.w / 3, q.w, q.w * .6 * Math.abs(Math.cos(q.r * 1.4)) + 1); x.restore(); } if (t - t0 < 7000) requestAnimationFrame(f); else c.hidden = true; }; requestAnimationFrame(f); }
@@ -166,7 +168,7 @@ const v3 = new THREE.Vector3(), look = new THREE.Vector3();
 function puff(c, kind) { const d = dust[di = (di + 1) % dust.length], g = c.car.group, s = Math.random() < .5 ? -1 : 1; d.l = 1; d.k = kind; d.s.visible = true; v3.set(s * .75, .2, -1.5).applyMatrix4(g.matrixWorld); d.s.position.copy(v3); d.v.set((Math.random() - .5) * 2, .8 + Math.random(), (Math.random() - .5) * 2); d.s.material.color.set(kind ? 0xb9b9bd : world.night ? 0x4a4a55 : TRACKS[opt.track].id === 'praia' ? 0xe2cfa4 : 0xa98a63); d.s.scale.setScalar(.8); }
 function frameRace(dt) {
   inp.steer = (held('dir') ? 1 : 0) - (held('esq') ? 1 : 0); inp.gas = held('gas'); inp.brake = held('freio');
-  if (cd > 0) { const b = Math.ceil(cd - .0); cd -= dt; const a = Math.ceil(cd); if (a !== b && a < 4 && a > 0) { $('luzes').dataset.n = 4 - a; snd.beep(false); say(String(a), 'num'); } if (cd <= 0) { race.go = true; $('luzes').dataset.n = 4; snd.beep(true); say('Já!', 'num go'); setTimeout(() => $('luzes').hidden = true, 900); } }
+  if (cd > 0) { const b = Math.ceil(cd - .0); cd -= dt; const a = Math.ceil(cd); if (a !== b && a < 4 && a > 0) { $('luzes').dataset.n = 4 - a; snd.beep(false); say(String(a), 'num'); } if (cd <= 0) { race.go = true; $('luzes').dataset.n = 4; snd.beep(true); snd.shout('letsgo', 0, true); say('Já!', 'num go'); setTimeout(() => $('luzes').hidden = true, 900); } }
   const n = Math.max(1, Math.ceil(dt * 75)); for (let i = 0; i < n; i++) race.step(dt / n, inp);
   for (const c of race.cars) { const lat = c.yaw * c.v, tp = clamp(((c.pv ?? c.v) - c.v) / dt * .0022, -.03, .04); c.pv = c.v; c.roll = lerp(c.roll, clamp(-lat * .0011, -.055, .055), Math.min(1, dt * 7)); c.pitch = lerp(c.pitch, tp, Math.min(1, dt * 5)); const jit = c.dirt ? (Math.random() - .5) * .03 * c.dirt : 0;
     pose(c.car, c.s, c.d, c.a + c.wob + clamp(c.yaw, -1, 1) * .05, c.roll + jit + clamp(c.kick * .016, -.09, .09), c.pitch); c.car.body.position.y = jit; for (const w of c.car.wheels) { w.spin.rotation.x = (w.spin.rotation.x + c.v / c.spec.R * dt) % 6.2832; if (w.front) w.st.rotation.y = -c.steer * .32; } if (c.dirt > .15 && Math.random() < dt * 26) puff(c, 0); else if (c.slip > .1 && Math.random() < dt * 20) puff(c, 1); }
@@ -188,7 +190,7 @@ function loop(now) {
   for (const d of dust) if (d.l > 0) { d.l -= dt * 1.5; d.s.position.addScaledVector(d.v, dt); if (d.k === 2) { d.v.y -= 12 * dt; d.s.material.opacity = 1; } else { d.s.scale.addScalar(dt * 3); d.s.material.opacity = Math.max(0, d.l) * .5; } if (d.l <= 0) d.s.visible = false; }
   world.update(time, (race ? race.me.car : hero).group.position); renderer.render(world.scene, cam); adapt(dt);
 }
-window.corrida = { get state() { return state; }, get race() { return race; }, get world() { return world; }, renderer, opt };
-snd.setSound(opt.sound); menuUI(); applyOpts();
+window.corrida = { get state() { return state; }, get race() { return race; }, get world() { return world; }, renderer, opt, snd };
+snd.setSound(opt.sound); snd.setMusic(opt.music); snd.setVoice(opt.voice); snd.music(TRACKS[opt.track].id, .25); menuUI(); applyOpts();
 await Promise.race([document.fonts?.load?.('900 40px Saira') ?? 0, new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 await loadWorld(); screen('menu'); requestAnimationFrame(loop);

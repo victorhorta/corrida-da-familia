@@ -45,7 +45,8 @@ export function initAudio() {
   const n = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; initAudio.noise = n;
   const loop = (type, f, q) => { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), v = ctx.createGain(); s.buffer = n; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; v.gain.value = 0; s.connect(b).connect(v).connect(out); s.start(0, Math.random() * 2); return { b, v, s }; };
   amb = { wind: loop('bandpass', 600, .4), road: loop('lowpass', 190, .6), dirt: loop('lowpass', 420, .8), s1: loop('bandpass', 880, 14), s2: loop('bandpass', 1330, 11) };
-  me = new Motor(.62); riv.push(new Motor(.5), new Motor(.5));
+  me = new Motor(.5); riv.push(new Motor(.4), new Motor(.4));
+  mus = ctx.createGain(); mus.gain.value = 0; duck = ctx.createGain(); mus.connect(duck).connect(fx); get('gritos').then(b => voz = b).catch(() => {}); tune();
 }
 export const setSound = v => { on = v; if (ctx) fx.gain.setTargetAtTime(v ? .85 : 0, ctx.currentTime, .05); };
 export const fade = v => { if (ctx) out.gain.setTargetAtTime(v, ctx.currentTime, .3); };
@@ -70,3 +71,22 @@ export function crash(v, wall) { // baque grave + lata amassando + ressonâncias
   if (!ctx) return; v = clamp(v, .05, 1); tone(95, 0, .2, 'sine', .55 * v, 38); burst(0, .1 + v * .12, 'lowpass', 700 + v * 900, .7, .9 * v); burst(.012, .16 + v * .2, 'bandpass', 1900, .8, .4 * v);
   for (let i = 0; i < 3 + v * 4; i++) tone((wall ? 420 : 260) + Math.random() * 1700, Math.random() * .03, .07 + Math.random() * .16 * (wall ? 1.8 : 1), 'triangle', .07 * v); if (v > .45) for (let i = 0; i < 4; i++) burst(.09 + Math.random() * .22, .03, 'highpass', 3200, .7, .14 * v);
 }
+
+// ---------- música e gritos (arquivos de som/, gerados por tools/musica.py) ----------
+let mus, duck, voz, want = null, now = null, vol = .3, musOn = true, vozOn = true, vEnd = 0; const LEN = { praia: 128 * 60 / 138, serra: 128 * 60 / 126, cidade: 128 * 60 / 122 };
+const get = f => fetch(new URL(`../som/${f}.mp3`, import.meta.url)).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no)));
+async function tune() { // troca de música; o arquivo tem sobra nas pontas para o laço não ter emenda
+  if (!ctx || !musOn || !want || now?.id === want) return; const id = want, old = now; now = { id }; if (old?.s) { old.g.gain.setTargetAtTime(0, ctx.currentTime, .15); old.s.stop(ctx.currentTime + 1); }
+  try { const b = await get(id); if (now?.id !== id) return; now.b = b; play(); } catch { if (now?.id === id) now = null; }
+}
+function play() { if (!now?.b) return; const t = ctx.currentTime; if (now.s) { now.g.gain.setTargetAtTime(0, t, .05); now.s.stop(t + .4); } const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = now.b; s.loop = true; s.loopStart = .29; s.loopEnd = .29 + LEN[now.id]; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .05); s.connect(g).connect(mus); s.start(t, .29); now.s = s; now.g = g; mus.gain.setTargetAtTime(musOn ? vol : 0, t, .1); }
+export const music = (id, v, restart) => { want = id; vol = v; if (!ctx) return; mus.gain.setTargetAtTime(musOn ? vol : 0, ctx.currentTime, .15); if (now?.id === id) { if (restart) play(); } else tune(); };
+export const musicVol = v => music(want, v);
+export const setMusic = v => { musOn = v; if (!ctx) return; if (!v && now) { now.s?.stop(ctx.currentTime + .4); now = null; } mus.gain.setTargetAtTime(v ? vol : 0, ctx.currentTime, .08); if (v) tune(); };
+export const setVoice = v => { vozOn = v; };
+const SAY = {"ohyeah":[[0.136,0.986],[1.244,0.881]],"omg":[[2.246,1.076],[3.443,1.209]],"letsgo":[[4.774,0.996],[5.892,0.972]],"final":[[6.985,1.154]],"numone":[[8.261,1.022]],"comeon":[[9.404,0.96],[10.486,0.947]],"awesome":[[11.554,0.85],[12.525,0.81]],"youwin":[[13.457,0.846]],"watch":[[14.424,0.989]],"woohoo":[[15.535,1.05]],"yeah":[[16.706,0.805]]}, last = {};
+export function shout(ids, cool = 0, first = false) { // cool = descanso em segundos para não repetir demais; first = fala importante, passa na frente
+  if (!ctx || !voz || !vozOn || ctx.state !== 'running') return false; const t = ctx.currentTime, L = [].concat(ids), key = L[0]; if (t < (last[key] || 0) || (!first && t < vEnd + 1)) return false; last[key] = t + cool;
+  const V = SAY[L[Math.random() * L.length | 0]], [a, d] = V[Math.random() * V.length | 0], s = ctx.createBufferSource(), g = ctx.createGain(), e = ctx.createDelay(.3), eg = ctx.createGain(); s.buffer = voz; g.gain.value = .62; e.delayTime.value = .13; eg.gain.value = .2; s.connect(g).connect(fx); g.connect(e).connect(eg).connect(fx); s.start(t, a, d + .06); vEnd = t + d; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(.45, t, .03); duck.gain.setTargetAtTime(1, t + d, .18); shout.log?.push(key); return true;
+}
+export const state = () => ({ musica: now?.s ? now.id : null, dur: now?.b?.duration, voz: voz?.duration, ctx: ctx?.state, vol: mus?.gain.value });
