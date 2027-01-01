@@ -1,6 +1,6 @@
 const{chromium}=require('playwright');const fs=require('fs');
 (async()=>{const[,,track='0',car='0',mode='auto',w='844',h='390']=process.argv;const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const c=await b.newContext({viewport:{width:+w,height:+h},hasTouch:true,isMobile:true});const p=await c.newPage();p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GL Driver|ERR_|fonts/.test(m.text()))console.log(m.type(),m.text().slice(0,600))});p.on('pageerror',e=>console.log('ERR',e.stack));
+const c=await b.newContext({viewport:{width:+w,height:+h},hasTouch:true,isMobile:true});const p=await c.newPage();p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GL Driver|ERR_|fonts/.test(m.text()))console.log(m.type(),m.text().slice(0,600))});p.on('pageerror',e=>{console.log('ERR',e.message,e.stack);process.exit(1)});
 await p.addInitScript(o=>localStorage.setItem('corrida',JSON.stringify(o)),{track:+track,car:+car,quality:process.env.Q||'media',auto:mode==='auto',laps:+(process.env.LAPS||1)});
 const S=n=>p.screenshot({path:`shots/${n}-${track}.png`});let t=Date.now();
 await p.goto('http://127.0.0.1:8123/index.html');await p.waitForFunction(()=>window.corrida?.state==='menu'&&document.getElementById('carregando').hidden,null,{timeout:120000});console.log('load ms',Date.now()-t);

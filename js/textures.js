@@ -18,7 +18,7 @@ function normalFrom(h, n, k) { // mapa de normais a partir de alturas
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = h[j * n + (i + 1) % n] - h[j * n + (i + n - 1) % n], b = h[((j + 1) % n) * n + i] - h[((j + n - 1) % n) * n + i], l = Math.hypot(a * k, b * k, 1), q = (j * n + i) * 4; im.data[q] = 127.5 - a * k / l * 127; im.data[q + 1] = 127.5 + b * k / l * 127; im.data[q + 2] = 127.5 + 127 / l; im.data[q + 3] = 255; }
   x.putImageData(im, 0, 0); return tex(c, { srgb: false });
 }
-export const asphalt = (night, photo) => once('asf' + night, () => { // foto de asfalto + marcas de pneu + faixas pintadas
+export const asphalt = (night, photo, rua) => once('asf' + night + !!rua, () => { // foto de asfalto + marcas de pneu + faixas pintadas
   const [pc, px] = cv(512); px.drawImage(photo.image, 0, 0, 512, 512); const ph = px.getImageData(0, 0, 512, 512).data, pw = photo.image.width > 8;
   const n = 1024, [c, x] = cv(n), im = x.createImageData(n, n), r = rng(7), base = night ? 50 : 74;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -30,8 +30,8 @@ export const asphalt = (night, photo) => once('asf' + night, () => { // foto de 
   // rachaduras e remendos discretos
   x.strokeStyle = 'rgba(15,15,16,.55)'; for (let k = 0; k < 7; k++) { x.lineWidth = 1 + r(); x.beginPath(); let a = r() * n, b = r() * n; x.moveTo(a, b); for (let i = 0; i < 22; i++) { a += (r() - .5) * 26; b += r() * 20 - 4; x.lineTo(a, b); } x.stroke(); }
   // faixas
-  x.globalAlpha = .9; x.fillStyle = '#e9e7e0'; x.fillRect(n * .026, 0, n * .0125, n); x.fillRect(n * .9615, 0, n * .0125, n);
-  x.fillStyle = night ? '#e8b93a' : '#eceae2'; for (const y of [.06, .56]) x.fillRect(n * .4945, n * y, n * .011, n * .24);
+  x.globalAlpha = .9; x.fillStyle = '#e9e7e0'; if (rua) for (const y of [.05, .3, .55, .8]) { x.fillRect(n * .494, n * y, n * .012, n * .11); for (const u of [.195, .795]) x.fillRect(n * u, n * (y + .04), n * .009, n * .07); } else { x.fillRect(n * .026, 0, n * .0125, n); x.fillRect(n * .9615, 0, n * .0125, n); }
+  x.fillStyle = night ? '#e8b93a' : '#eceae2'; if (!rua) for (const y of [.06, .56]) x.fillRect(n * .4945, n * y, n * .011, n * .24);
   x.globalAlpha = 1; const d = x.getImageData(0, 0, n, n).data, o = x.getImageData(0, 0, n, n); // desgaste da tinta
   for (let i = 0; i < n * n; i++) if (d[i * 4] > 170 && noise((i % n) / 5, Math.floor(i / n) / 5) > .72) { o.data[i * 4] = o.data[i * 4 + 1] = o.data[i * 4 + 2] = base + 26; }
   x.putImageData(o, 0, 0); return tex(c);

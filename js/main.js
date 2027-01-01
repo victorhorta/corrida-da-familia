@@ -62,7 +62,7 @@ function pose(car, s, d, a = 0, roll = 0, pitch = 0) { const p = world.track.at(
 // ---------- menu ----------
 function outline(def, px) { const t = makeTrack(def), [a, b, c, d] = t.box, k = (px - 16) / Math.max(b - a, d - c); let s = ''; for (let i = 0; i < t.N; i += 4) s += (i ? 'L' : 'M') + (px / 2 - (t.X[i] - (a + b) / 2) * k).toFixed(1) + ' ' + (px / 2 - (t.Z[i] - (c + d) / 2) * k).toFixed(1); return s + 'Z'; }
 $('pistas').innerHTML = TRACKS.map((t, i) => `<button class="pista ${t.id}" id="pista-${t.id}" data-i="${i}"><svg viewBox="0 0 72 72" aria-hidden="true"><path d="${outline(t, 72)}"/></svg><span><b>${t.name}</b><small>${t.sub}</small></span></button>`).join('');
-$('pistas').onclick = async e => { const b = e.target.closest('button'); if (!b || busy || +b.dataset.i === opt.track) return; snd.initAudio(); snd.click(); opt.track = +b.dataset.i; snd.music(TRACKS[opt.track].id, .25); save(); menuUI(); await loadWorld(); };
+$('pistas').onclick = async e => { const b = e.target.closest('button'); if (!b || busy || +b.dataset.i === opt.track) return; snd.initAudio(); snd.click(); opt.track = +b.dataset.i; snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); save(); menuUI(); await loadWorld(); };
 function menuUI() {
   const c = CARS[opt.car]; $('carro-nome').textContent = c.name; $('carro-tipo').textContent = c.kind;
   $('barras').innerHTML = ['Velocidade', 'Arranque', 'Curva'].map((n, i) => `<div><span>${n}</span><i><u style="width:${c.stat[i] * 20}%"></u></i></div>`).join('');
@@ -107,7 +107,7 @@ function start() {
   racers.forEach(r => { world.scene.add(r.car.group); r.roll = r.pitch = 0; });
   race = new Race(world.track, racers, { laps: opt.laps, auto: opt.auto, help: opt.help, level: opt.level }, {
     bump: crash, lap: n => { say(n === opt.laps ? 'Última volta!' : `Volta ${n}`); snd.shout(n === opt.laps ? 'final' : 'comeon', 0, true); }, finish: c => { if (c.me) ended(); } });
-  snd.fade(1); snd.music(TRACKS[opt.track].id, .4, true); snd.prepare(racers.map(r => r.spec)); place = race.cars.length; inp.keys = {}; cd = 4.2; camYaw = null; cam.clearViewOffset(); $('fim').hidden = $('pausa').hidden = true; $('luzes').dataset.n = 0; $('luzes').hidden = false; $('msg').className = ''; applyOpts(); hud(true); screen('race');
+  snd.fade(1); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .4, true); snd.prepare(racers.map(r => r.spec)); place = race.cars.length; inp.keys = {}; cd = 4.2; camYaw = null; cam.clearViewOffset(); $('fim').hidden = $('pausa').hidden = true; $('luzes').dataset.n = 0; $('luzes').hidden = false; $('msg').className = ''; applyOpts(); hud(true); screen('race');
 }
 // batida: som, tremida e faíscas no ponto de contato
 function crash(v, a, b) { const g = a.car.group.position, m = race.me.car.group.position, mine = a.me || b?.me, k = mine ? 1 : 1 / (1 + g.distanceTo(m) / 7); if (k > .12) snd.crash(v * k, !b); if (mine) { shake = Math.max(shake, Math.min(.6, v * .8)); if (v > .4) snd.shout(['omg', 'faaah'], 2.5); else if (v > .2) snd.shout(['faaah', 'omg', 'uhoh'], 5); } if (k < .2) return;
@@ -122,7 +122,7 @@ function results() {
   const ol = $('rank'); ol.replaceChildren(...r.map((x, j) => { const li = document.createElement('li'); if (x.c.me) li.className = 'eu'; for (const [c, v] of [['pos', `${j + 1}º`], ['cor', ''], ['nm', x.c.name], ['cr', x.c.spec.name], ['tp', j ? '+' + (x.t - r[0].t).toFixed(1).replace('.', ',') + ' s' : fmt(x.t)]]) { const s = document.createElement('span'); s.className = c; s.textContent = v; if (c === 'cor') s.style.background = x.c.color; li.append(s); } return li; }));
   $('fim').hidden = false; screen('fim'); snd.fade(.35); snd.musicVol(.25);
 }
-const toMenu = async () => { snd.quiet(); snd.music(TRACKS[opt.track].id, .25); document.body.classList.remove('fimv'); $('fim').hidden = $('pausa').hidden = true; clearCars(); screen('menu'); menuUI(); if (world.q !== Q() || world.id !== opt.track) await loadWorld(); else showHero(); };
+const toMenu = async () => { snd.quiet(); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); document.body.classList.remove('fimv'); $('fim').hidden = $('pausa').hidden = true; clearCars(); screen('menu'); menuUI(); if (world.q !== Q() || world.id !== opt.track) await loadWorld(); else showHero(); };
 const again = () => { document.body.classList.remove('fimv'); start(); };
 $('jogar').onclick = () => { if (busy) return; snd.initAudio(); snd.setSound(opt.sound); snd.click(); full(false); start(); };
 $('f-de-novo').onclick = () => { snd.click(); again(); }; $('f-menu').onclick = () => { snd.click(); toMenu(); };
@@ -190,7 +190,7 @@ function loop(now) {
   for (const d of dust) if (d.l > 0) { d.l -= dt * 1.5; d.s.position.addScaledVector(d.v, dt); if (d.k === 2) { d.v.y -= 12 * dt; d.s.material.opacity = 1; } else { d.s.scale.addScalar(dt * 3); d.s.material.opacity = Math.max(0, d.l) * .5; } if (d.l <= 0) d.s.visible = false; }
   world.update(time, (race ? race.me.car : hero).group.position); renderer.render(world.scene, cam); adapt(dt);
 }
-window.corrida = { get state() { return state; }, get race() { return race; }, get world() { return world; }, renderer, opt, snd };
-snd.setSound(opt.sound); snd.setMusic(opt.music); snd.setVoice(opt.voice); snd.music(TRACKS[opt.track].id, .25); menuUI(); applyOpts();
+window.corrida = { cam, get state() { return state; }, get race() { return race; }, get world() { return world; }, renderer, opt, snd };
+snd.setSound(opt.sound); snd.setMusic(opt.music); snd.setVoice(opt.voice); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); menuUI(); applyOpts();
 await Promise.race([document.fonts?.load?.('900 40px Saira') ?? 0, new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 await loadWorld(); screen('menu'); requestAnimationFrame(loop);

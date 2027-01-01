@@ -1,3 +1,4 @@
+import { POCOS } from './pocos.js';
 // Definição das pistas e geometria da linha central.
 // Cada pista é um polígono com cantos arredondados: [x, z, raio].
 export const TRACKS = [
@@ -10,9 +11,10 @@ export const TRACKS = [
   { id: 'cidade', name: 'Cidade Neon', sub: 'Prédios e luzes da noite', hw: 7.5, laps: 3, base: 0,
     pts: [[-180, -160, 42], [-180, 160, 42], [-20, 160, 45], [-20, 55, 45], [110, 55, 45], [110, 175, 42], [215, 175, 42], [215, -160, 48], [70, -160, 45], [40, -75, 48], [-60, -75, 48], [-80, -160, 45]],
     hills: [] },
+  { id: 'pocos', name: 'Poços de Caldas', sub: 'Ruas de verdade: Basílica e Rua Assis', hw: 6, wall: 7.1, laps: 2, base: 0, musica: 'serra', pts: POCOS.pts, start: POCOS.start, hills: [] },
 ];
 
-export function makeTrack(def) {
+export function makeTrack(def, dem) {
   const P = def.pts, n = P.length, raw = [];
   // polígono -> retas + arcos
   for (let i = 0; i < n; i++) {
@@ -37,11 +39,12 @@ export function makeTrack(def) {
   for (let k = 0; k < 14; k++) q = q.map((p, i) => { const a = q[(i + N - 1) % N], b = q[(i + 1) % N]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; });
   [q, L] = resample(q, N);
   // começa na metade da primeira reta longa (pts[0] -> pts[1])
-  const mx = P[0][0] * .55 + P[1][0] * .45, mz = P[0][1] * .55 + P[1][1] * .45; let o = 0, bd = 1e9;
+  const mx = def.start ? def.start[0] : P[0][0] * .55 + P[1][0] * .45, mz = def.start ? def.start[1] : P[0][1] * .55 + P[1][1] * .45; let o = 0, bd = 1e9;
   q.forEach((p, i) => { const d = Math.hypot(p[0] - mx, p[1] - mz); if (d < bd) { bd = d; o = i; } });
   q = [...q.slice(o), ...q.slice(0, o)];
   const ds = L / N, X = new Float32Array(N), Y = new Float32Array(N), Z = new Float32Array(N), H = new Float32Array(N), K = new Float32Array(N);
   for (let i = 0; i < N; i++) { X[i] = q[i][0]; Z[i] = q[i][1]; let y = def.base; for (const [a, f, ph] of def.hills) y += a * Math.sin(f * 2 * Math.PI * i / N + ph); Y[i] = y; }
+  if (dem) { let h = q.map(p => dem(p[0], p[1])); for (let k = 0; k < 60; k++) h = h.map((v, i) => (h[(i + N - 1) % N] + 2 * v + h[(i + 1) % N]) / 4); h.forEach((v, i) => { Y[i] = v; }); } // relevo real, suavizado
   for (let i = 0; i < N; i++) { const a = (i + N - 1) % N, b = (i + 1) % N; H[i] = Math.atan2(X[b] - X[a], Z[b] - Z[a]); }
   const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
   const k0 = []; for (let i = 0; i < N; i++) k0[i] = -wrap(H[(i + 1) % N] - H[(i + N - 1) % N]) / (2 * ds); // >0 = curva à direita
@@ -56,5 +59,5 @@ export function makeTrack(def) {
     for (let j = -2; j <= 2; j++) { const i = (k + j + N) % N, d = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (d < b) { b = d; k = i; } } return { d: Math.sqrt(b), i: k, y: Y[k] }; };
   const inside = (x, z) => { let c = false; for (let i = 0, j = N - 1; i < N; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) c = !c; return c; };
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < N; i++) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); z0 = Math.min(z0, Z[i]); z1 = Math.max(z1, Z[i]); }
-  return { def, N, L, ds, X, Y, Z, H, K, hw: def.hw, wall: def.hw + 5, at, near, inside, mod, box: [x0, x1, z0, z1] };
+  return { def, N, L, ds, X, Y, Z, H, K, hw: def.hw, wall: def.wall || def.hw + 5, at, near, inside, mod, box: [x0, x1, z0, z1] };
 }
