@@ -46,6 +46,7 @@ A volta tem 1,95 km e segue as ruas e mãos reais: Rio Grande do Sul (largada na
 - Academia Biohealth e Drogaria Americana, na esquina com a Rio Grande do Norte: posição pelo Censo e fotos da rua, fachadas e logotipos redesenhados à mão.
 - McDonald's, Magazine Luiza, Drogasil e Itaú, na esquina da Assis com a Prefeito Chagas: contornos do OpenStreetMap, fachadas e logotipos redesenhados a partir de fotos da rua.
 - Assis Figueiredo até a Basílica (também redesenhada à mão a partir de fotos da rua): semáforos com contador, prédio da Emy, micropracinha da Barros Cobra com relógio-termômetro, We Are Woman, Casa das Meias, Maxshop, Ótica Vis, HMZ, Bio Fisic, Supermercados BH e a pracinha da igreja.
+- Esquina da Assis com a Espírito Santo: Help Hour, 7seven Suplementos, Big Pão, O Precinho e Pernambucanas, com contornos do OpenStreetMap quando existem e fachadas redesenhadas a partir de fotos da rua.
 - Semáforos: só nos cruzamentos onde o OpenStreetMap registra um, mais o da Rio Grande do Norte, visto nas fotos.
 - Logotipos do Itaú e do Banco do Brasil: Wikimedia Commons. Arcos do McDonald's: Simple Icons. As outras marcas são letreiros nas cores de cada uma. As marcas pertencem aos seus donos.
 - Aparência da Basílica e das ruas: modelada olhando fotos livres do Wikimedia Commons (Marciojpamaral, NayaraRN e acervo Panoramio). Nenhuma foto foi copiada para o jogo.

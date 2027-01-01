@@ -128,6 +128,10 @@ def faixa(a, b, lado, pts):
     l = math.hypot(b[0] - a[0], b[1] - a[1]); u = ((b[0] - a[0]) / l, (b[1] - a[1]) / l); w = (-u[1] * lado, u[0] * lado); return Polygon([(a[0] + u[0] * t + w[0] * d, a[1] + u[1] * t + w[1] * d) for t, d in pts])
 ret = lambda t0, t1, f, d0=9.7: [(t0, d0), (t1, d0), (t1, d0 + f), (t0, d0 + f)]; jq, al, bc = (-52.3, -384.2), (-63.2, -320.6), (-45.7, -417.3)
 quatro += [(Polygon([(-23, -499), (-25.6, -483.6), (-2, -479.6), (.6, -495)]), 21, 17), (faixa(bc, jq, -1, [(14.6, 9.7), (25.5, 9.7), (25.5, 29), (11.8, 29), (11.8, 12.7)]), 22, 2), (faixa(jq, al, 1, ret(5.3, 24.5, 17)), 23, 2), (faixa(jq, al, 1, ret(48.7, 59.5, 18)), 26, 7), (faixa(jq, al, 1, ret(59.7, 72.5, 18)), 24, 2), (faixa(jq, al, 1, ret(79.6, 90.6, 15)), 27, 2), (faixa(jq, al, 1, ret(72.7, 79.4, 14)), 1, 2), (faixa(bc, jq, -1, ret(25.7, 33.6, 14)), 1, 2)]
+# Assis × Espírito Santo: Big Pão e O Precinho dividem um contorno do OpenStreetMap, a Pernambucanas ocupa o seguinte; Help Hour e 7seven ficam do outro lado da rua
+qd = lambda o, u, w, pts: Polygon([(o[0] + u[0] * a + w[0] * b, o[1] + u[1] * a + w[1] * b) for a, b in pts]); ca = lambda a0, a1, f: [(a0, 0), (a1, 0), (a1, f), (a0, f)]
+out = [o for o in out if not any(o[0].distance(Point(*c)) == 0 for c in ((-110, -218), (-110, -238)))]
+quatro += [(qd((-91.7, -206.5), (.136, -.991), (-.987, -.158), ca(0, 8.3, 18)), 28, 2), (qd((-91.7, -206.5), (.136, -.991), (-.987, -.158), ca(8.4, 17.8, 26)), 29, 2), (qd((-91.2, -226.1), (.153, -.988), (-.988, -.153), ca(0, 18.3, 34)), 30, 4), (qd((-94.2, -191.2), (-.146, .989), (-.987, -.158), ca(0, 13, 14)), 31, 3), (qd((-73.9, -194.6), (-.146, .989), (.987, .158), ca(0, 12, 26)), 32, 3)]
 bh = [i for i, o in enumerate(out) if o[0].distance(Point(-85, -285)) == 0]; assert len(bh) == 1; out[bh[0]] = (out[bh[0]][0], 25, 5) # Supermercados BH e Bio Fisic: contorno do OpenStreetMap
 out = [o for o in out if all(o[0].intersection(g).area < .25 * o[0].area for g, k, lv in quatro)] # saem as caixas genéricas
 for o in quatro: fill.append(o); big = big.union(o[0].buffer(.15))
@@ -192,7 +196,7 @@ for e in d:
     q = line.interpolate(line.project(c)); l = c.distance(q); p = [round(q.x + (c.x - q.x) / l * FACE, 1), round(q.y + (c.y - q.y) / l * FACE, 1)]
     lojas = [o for o in lojas if not (math.hypot(o[0] - p[0], o[1] - p[1]) < (40 if o[2] == nm else 5))]; lojas.append([*p, nm]); print(nm, p, round(l))
 lojas = [o for o in lojas if not (o[2] in ('DROGASIL', 'ITAÚ', "McDONALD'S", 'MAGALU') and math.hypot(o[0] - g1[0], o[1] - g1[1]) < 40)] # já estão nas fachadas
-lojas = [o for o in lojas if o[2] not in ('BRETAS', 'PERFUMARIA EMY', 'GARDEN WE ARE WOMAN')]
+lojas = [o for o in lojas if o[2] not in ('BRETAS', 'PERFUMARIA EMY', 'GARDEN WE ARE WOMAN', 'HELP HOUR', 'PADARIA') or o[2] == 'PADARIA' and math.hypot(o[0] + 74.6, o[1] + 211.7) > 30]
 ruas = [r for r in ruas if not (r[0] == 5 and abs(r[1] + 47.4) < .2 and abs(r[2] + 198) < .2)] # passagem de pedestres da praça da igreja
 sinais = [[round(N[e['id']][0], 1), round(N[e['id']][1], 1)] for e in d if e['type'] == 'node' and T(e).get('highway') == 'traffic_signals' and Point(N[e['id']]).distance(line) < 8] + [[round(c, 1) for c in g0]]; print('semáforos', len(sinais))
 along(line, FACE, .06)
