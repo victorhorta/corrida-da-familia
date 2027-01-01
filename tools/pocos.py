@@ -123,6 +123,12 @@ lojas = []; nums = []; usados = 0
 g1 = cross(AF, 'Rua Prefeito Chagas'); vn, vl = (.163, -.987), (.987, .163); e1 = lambda c: Polygon([(g1[0] + vn[0] * a + vl[0] * b, g1[1] + vn[1] * a + vl[1] * b) for a, b in c])
 arco = [(-13.5 + 5.5 * math.sin(t * math.pi / 16), 15.2 - 5.5 * math.cos(t * math.pi / 16)) for t in range(9)]
 quatro = [(e1([(7.6, -13.2), (11, -9.7), (19.7, -9.7), (19.7, -25), (7.6, -25)]), 17, 3), (e1([(-9.6, -14.7), (-14.6, -9.7), (-29, -9.7), (-29, -26), (-9.6, -26)]), 18, 2), (e1([(-33.5, 9.7), *arco, (-8, 27), (-33.5, 27)]), 19, 2), (e1([(9.4, 9.7), (29, 9.7), (29, 43), (9.4, 43)]), 20, 2)]
+# Assis entre a Prefeito Chagas e a Basílica (fotos da rua): t = metros ao longo da rua, d = distância do eixo, lado oeste (pares) ou leste (ímpares)
+def faixa(a, b, lado, pts):
+    l = math.hypot(b[0] - a[0], b[1] - a[1]); u = ((b[0] - a[0]) / l, (b[1] - a[1]) / l); w = (-u[1] * lado, u[0] * lado); return Polygon([(a[0] + u[0] * t + w[0] * d, a[1] + u[1] * t + w[1] * d) for t, d in pts])
+ret = lambda t0, t1, f, d0=9.7: [(t0, d0), (t1, d0), (t1, d0 + f), (t0, d0 + f)]; jq, al, bc = (-52.3, -384.2), (-63.2, -320.6), (-45.7, -417.3)
+quatro += [(Polygon([(-23, -499), (-25.6, -483.6), (-2, -479.6), (.6, -495)]), 21, 17), (faixa(bc, jq, -1, [(14.6, 9.7), (25.5, 9.7), (25.5, 29), (11.8, 29), (11.8, 12.7)]), 22, 2), (faixa(jq, al, 1, ret(5.3, 24.5, 17)), 23, 2), (faixa(jq, al, 1, ret(48.7, 59.5, 18)), 26, 7), (faixa(jq, al, 1, ret(59.7, 72.5, 18)), 24, 2), (faixa(jq, al, 1, ret(79.6, 90.6, 15)), 27, 2), (faixa(jq, al, 1, ret(72.7, 79.4, 14)), 1, 2), (faixa(bc, jq, -1, ret(25.7, 33.6, 14)), 1, 2)]
+bh = [i for i, o in enumerate(out) if o[0].distance(Point(-85, -285)) == 0]; assert len(bh) == 1; out[bh[0]] = (out[bh[0]][0], 25, 5) # Supermercados BH e Bio Fisic: contorno do OpenStreetMap
 out = [o for o in out if all(o[0].intersection(g).area < .25 * o[0].area for g, k, lv in quatro)] # saem as caixas genéricas
 for o in quatro: fill.append(o); big = big.union(o[0].buffer(.15))
 # Academia Biohealth: esquina noroeste da Rio Grande do Sul com a Rio Grande do Norte (Censo: quadra 5, faces 2 e 3; fachada conferida com fotos)
@@ -186,6 +192,8 @@ for e in d:
     q = line.interpolate(line.project(c)); l = c.distance(q); p = [round(q.x + (c.x - q.x) / l * FACE, 1), round(q.y + (c.y - q.y) / l * FACE, 1)]
     lojas = [o for o in lojas if not (math.hypot(o[0] - p[0], o[1] - p[1]) < (40 if o[2] == nm else 5))]; lojas.append([*p, nm]); print(nm, p, round(l))
 lojas = [o for o in lojas if not (o[2] in ('DROGASIL', 'ITAÚ', "McDONALD'S", 'MAGALU') and math.hypot(o[0] - g1[0], o[1] - g1[1]) < 40)] # já estão nas fachadas
+lojas = [o for o in lojas if o[2] not in ('BRETAS', 'PERFUMARIA EMY', 'GARDEN WE ARE WOMAN')]
+ruas = [r for r in ruas if not (r[0] == 5 and abs(r[1] + 47.4) < .2 and abs(r[2] + 198) < .2)] # passagem de pedestres da praça da igreja
 sinais = [[round(N[e['id']][0], 1), round(N[e['id']][1], 1)] for e in d if e['type'] == 'node' and T(e).get('highway') == 'traffic_signals' and Point(N[e['id']]).distance(line) < 8] + [[round(c, 1) for c in g0]]; print('semáforos', len(sinais))
 along(line, FACE, .06)
 for r in ruas: # frentes das ruas transversais, para a cidade continuar ao fundo
