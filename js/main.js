@@ -72,8 +72,8 @@ const swap = k => { if (busy || state !== 'menu') return; snd.initAudio(); snd.c
 $('ant').onclick = () => swap(-1); $('prox').onclick = () => swap(1);
 $('cores').onclick = e => { const b = e.target.closest('button'); if (!b) return; snd.initAudio(); snd.click(); opt.color[CARS[opt.car].id] = +b.dataset.i; save(); menuUI(); hero.setColor(colorOf(opt.car)); };
 function setCamMenu() {
-  const g = hero.group.position, h = world.track.at(-6, P).h, wide = vw / vh > 1.15, r = wide ? 6.9 : 11.5; orbit += calm ? 0 : .0016;
-  const a = h + Math.sin(orbit) * .5 + .62; cam.fov = wide ? 42 : 46; cam.position.set(g.x + Math.sin(a) * r, g.y + 1.55, g.z + Math.cos(a) * r); cam.lookAt(g.x, g.y + .62, g.z);
+  const g = hero.group.position, h = world.track.at(-6, P).h, wide = vw / vh > 1.15, big = Math.max(0, hero.spec.h - 1.9), r = (wide ? 6.9 : 11.5) + big * 3.4; orbit += calm ? 0 : .0016;
+  const a = h + Math.sin(orbit) * .5 + .62; cam.fov = wide ? 42 : 46; cam.position.set(g.x + Math.sin(a) * r, g.y + 1.55 + big * .8, g.z + Math.cos(a) * r); cam.lookAt(g.x, g.y + .62 + big * .7, g.z);
   if (wide) cam.setViewOffset(vw, vh, vw * .2, vh * .05, vw, vh); else cam.setViewOffset(vw, vh, 0, vh * .2, vw, vh); cam.updateProjectionMatrix();
 }
 function screen(s) { state = s; document.body.dataset.s = s; }
@@ -99,14 +99,17 @@ $('bt-full').onclick = () => { snd.initAudio(); full(true); };
 const NAMES = ['Bia', 'Léo', 'Duda', 'Caio', 'Nina', 'Tico', 'Lulu'];
 function start() {
   clearCars(); if (hero) { world.scene.remove(hero.group); hero.dispose(); hero = null; }
-  const others = [0, 1, 2, 3, 4, 5].filter(i => i !== opt.car).sort(() => Math.random() - .5), used = new Set([colorOf(opt.car)]);
-  for (let i = 0; i < opt.rivals; i++) { const ci = i < 5 ? others[i] : others[i - 5], sp = CARS[ci], col = sp.colors.find((c, j) => !used.has(c) && (i < 5 || j > 1)) || sp.colors[2]; used.add(col); racers.push({ name: NAMES[i], spec: sp, color: col, car: makeCar(sp.id, col, world.q > 1) }); }
+  const others = CARS.map((c, i) => i).filter(i => i !== opt.car).sort(() => Math.random() - .5), used = new Set([colorOf(opt.car)]);
+  for (let i = 0; i < opt.rivals; i++) { const sp = CARS[others[i % others.length]], col = sp.colors.find(c => !used.has(c)) || sp.colors[2]; used.add(col); racers.push({ name: NAMES[i], spec: sp, color: col, car: makeCar(sp.id, col, world.q > 1) }); }
   racers.push({ me: true, name: opt.name, spec: CARS[opt.car], color: colorOf(opt.car), car: makeCar(CARS[opt.car].id, colorOf(opt.car)) });
   racers.forEach(r => { world.scene.add(r.car.group); r.roll = r.pitch = 0; });
   race = new Race(world.track, racers, { laps: opt.laps, auto: opt.auto, help: opt.help, level: opt.level }, {
-    bump: v => { snd.thud(v); shake = Math.min(.5, v); }, lap: n => say(n === opt.laps ? 'Última volta!' : `Volta ${n}`), finish: c => { if (c.me) ended(); } });
-  place = race.cars.length; inp.keys = {}; cd = 4.2; camYaw = null; cam.clearViewOffset(); $('fim').hidden = $('pausa').hidden = true; $('luzes').dataset.n = 0; $('luzes').hidden = false; $('msg').className = ''; applyOpts(); hud(true); screen('race');
+    bump: crash, lap: n => say(n === opt.laps ? 'Última volta!' : `Volta ${n}`), finish: c => { if (c.me) ended(); } });
+  snd.fade(1); snd.prepare(racers.map(r => r.spec)); place = race.cars.length; inp.keys = {}; cd = 4.2; camYaw = null; cam.clearViewOffset(); $('fim').hidden = $('pausa').hidden = true; $('luzes').dataset.n = 0; $('luzes').hidden = false; $('msg').className = ''; applyOpts(); hud(true); screen('race');
 }
+// batida: som, tremida e faíscas no ponto de contato
+function crash(v, a, b) { const g = a.car.group.position, m = race.me.car.group.position, mine = a.me || b?.me, k = mine ? 1 : 1 / (1 + g.distanceTo(m) / 7); if (k > .12) snd.crash(v * k, !b); if (mine) shake = Math.max(shake, Math.min(.6, v * .8)); if (k < .2) return;
+  const h = b ? b.car.group.position : null; for (let i = 0; i < 3 + v * 9; i++) { const d = dust[di = (di + 1) % dust.length]; d.l = .5 + Math.random() * .4; d.k = 2; d.s.visible = true; if (h) d.s.position.lerpVectors(g, h, .5); else { const r = world.track.at(a.s, P), s = Math.sign(a.d) * .95; d.s.position.set(g.x - Math.cos(r.h) * s, g.y, g.z + Math.sin(r.h) * s); } d.s.position.y += .45 + Math.random() * .3; const r = a.car.group.rotation.y, q = a.v * .75; d.v.set(Math.sin(r) * q + (Math.random() - .5) * 7, 1.5 + Math.random() * 3.5, Math.cos(r) * q + (Math.random() - .5) * 7); d.s.material.color.set(Math.random() < .5 ? 0xffd27a : 0xff8a2a).multiplyScalar(2.2); d.s.scale.setScalar(.1 + Math.random() * .12); } }
 let place = 0, shake = 0, camYaw = null, endT = 0;
 function say(t, c = '') { const m = $('msg'); m.textContent = t; m.className = ''; void m.offsetWidth; m.className = 'on ' + c; }
 function ended() { const i = race.results().findIndex(r => r.c.me); say(i === 0 ? 'Campeão!' : 'Chegada!', 'big'); snd.win(i < 3); endT = 3.4; if (i < 3 && !calm) confetti(); document.body.classList.add('fimv'); }
@@ -115,14 +118,14 @@ function results() {
   const r = race.results(), i = r.findIndex(x => x.c.me), key = TRACKS[opt.track].id + opt.laps + opt.level, t = r[i].t, rec = !opt.best[key] || t < opt.best[key]; if (rec) { opt.best[key] = t; save(); }
   $('fim-t').textContent = i === 0 ? 'Você venceu!' : i < 3 ? `Pódio! ${i + 1}º lugar` : `${i + 1}º lugar`; $('fim-s').textContent = `${TRACKS[opt.track].name}, ${opt.laps} ${opt.laps > 1 ? 'voltas' : 'volta'}. ${rec ? 'Novo recorde' : 'Recorde'}: ${fmt(opt.best[key])}`;
   const ol = $('rank'); ol.replaceChildren(...r.map((x, j) => { const li = document.createElement('li'); if (x.c.me) li.className = 'eu'; for (const [c, v] of [['pos', `${j + 1}º`], ['cor', ''], ['nm', x.c.name], ['cr', x.c.spec.name], ['tp', j ? '+' + (x.t - r[0].t).toFixed(1).replace('.', ',') + ' s' : fmt(x.t)]]) { const s = document.createElement('span'); s.className = c; s.textContent = v; if (c === 'cor') s.style.background = x.c.color; li.append(s); } return li; }));
-  $('fim').hidden = false; screen('fim');
+  $('fim').hidden = false; screen('fim'); snd.fade(.35);
 }
-const toMenu = async () => { document.body.classList.remove('fimv'); $('fim').hidden = $('pausa').hidden = true; clearCars(); screen('menu'); menuUI(); if (world.q !== Q() || world.id !== opt.track) await loadWorld(); else showHero(); };
+const toMenu = async () => { snd.quiet(); document.body.classList.remove('fimv'); $('fim').hidden = $('pausa').hidden = true; clearCars(); screen('menu'); menuUI(); if (world.q !== Q() || world.id !== opt.track) await loadWorld(); else showHero(); };
 const again = () => { document.body.classList.remove('fimv'); start(); };
 $('jogar').onclick = () => { if (busy) return; snd.initAudio(); snd.setSound(opt.sound); snd.click(); full(false); start(); };
 $('f-de-novo').onclick = () => { snd.click(); again(); }; $('f-menu').onclick = () => { snd.click(); toMenu(); };
 $('f-prox').onclick = async () => { if (busy) return; snd.click(); opt.track = (opt.track + 1) % TRACKS.length; save(); menuUI(); $('fim').hidden = true; await loadWorld(); again(); };
-const pause = v => { if (v && state !== 'race') return; $('pausa').hidden = !v; screen(v ? 'pausa' : 'race'); clock = 0; inp.ptr.clear(); inp.keys = {}; paint(); if (v) snd.engine(0, 0, 1, 0, 0, false); };
+const pause = v => { if (v && state !== 'race') return; $('pausa').hidden = !v; screen(v ? 'pausa' : 'race'); clock = 0; inp.ptr.clear(); inp.keys = {}; paint(); if (v) snd.quiet(); };
 $('bt-pausa').onclick = () => { snd.click(); pause(true); }; $('p-cont').onclick = () => { snd.click(); pause(false); }; $('p-rec').onclick = () => { snd.click(); again(); }; $('p-menu').onclick = () => { snd.click(); toMenu(); };
 $('autobt').onclick = () => { opt.auto = !opt.auto; save(); applyOpts(); snd.click(); say(opt.auto ? 'Aceleração automática' : 'Use o pedal verde'); };
 $('bt-buz').onclick = () => snd.horn();
@@ -166,14 +169,15 @@ function frameRace(dt) {
   if (cd > 0) { const b = Math.ceil(cd - .0); cd -= dt; const a = Math.ceil(cd); if (a !== b && a < 4 && a > 0) { $('luzes').dataset.n = 4 - a; snd.beep(false); say(String(a), 'num'); } if (cd <= 0) { race.go = true; $('luzes').dataset.n = 4; snd.beep(true); say('Já!', 'num go'); setTimeout(() => $('luzes').hidden = true, 900); } }
   const n = Math.max(1, Math.ceil(dt * 75)); for (let i = 0; i < n; i++) race.step(dt / n, inp);
   for (const c of race.cars) { const lat = c.yaw * c.v, tp = clamp(((c.pv ?? c.v) - c.v) / dt * .0022, -.03, .04); c.pv = c.v; c.roll = lerp(c.roll, clamp(-lat * .0011, -.055, .055), Math.min(1, dt * 7)); c.pitch = lerp(c.pitch, tp, Math.min(1, dt * 5)); const jit = c.dirt ? (Math.random() - .5) * .03 * c.dirt : 0;
-    pose(c.car, c.s, c.d, c.a + clamp(c.yaw, -1, 1) * .05, c.roll + jit, c.pitch); c.car.body.position.y = jit; for (const w of c.car.wheels) { w.spin.rotation.x = (w.spin.rotation.x + c.v / c.spec.R * dt) % 6.2832; if (w.front) w.st.rotation.y = -c.steer * .32; } if (c.dirt > .15 && Math.random() < dt * 26) puff(c, 0); else if (c.slip > .1 && Math.random() < dt * 20) puff(c, 1); }
+    pose(c.car, c.s, c.d, c.a + c.wob + clamp(c.yaw, -1, 1) * .05, c.roll + jit + clamp(c.kick * .016, -.09, .09), c.pitch); c.car.body.position.y = jit; for (const w of c.car.wheels) { w.spin.rotation.x = (w.spin.rotation.x + c.v / c.spec.R * dt) % 6.2832; if (w.front) w.st.rotation.y = -c.steer * .32; } if (c.dirt > .15 && Math.random() < dt * 26) puff(c, 0); else if (c.slip > .1 && Math.random() < dt * 20) puff(c, 1); }
   // câmera atrás do carro
   const me = race.me, g = me.car.group.position, h = world.track.at(me.s, P).h - me.a * .55, tall = vh > vw, u = me.v / race.lv.v, near = opt.cam === 'perto'; if (camYaw === null) camYaw = h; let dy = h - camYaw; while (dy > Math.PI) dy -= 6.2832; while (dy < -Math.PI) dy += 6.2832; camYaw += dy * Math.min(1, dt * 7);
-  const over = me.end !== null, tt = over ? clamp((race.t - me.end) / 3, 0, 1) : 0, yaw = camYaw + tt * tt * 2.5, D = (near ? 5.4 : 7.1) + u * .9 + (me.spec.len - 4.4) * .7, H = (near ? 1.95 : 2.6) - tt * .9; shake = Math.max(0, shake - dt * 1.6); const sx = calm ? 0 : shake * .22;
+  const over = me.end !== null, tt = over ? clamp((race.t - me.end) / 3, 0, 1) : 0, yaw = camYaw + tt * tt * 2.5, D = (near ? 5.4 : 7.1) + u * .9 + (me.spec.len - 4.4) * .7 + Math.max(0, me.spec.h - 1.9) * 2.2, H = (near ? 1.95 : 2.6) + Math.max(0, me.spec.h - 1.9) * 1.1 - tt * .9; shake = Math.max(0, shake - dt * 1.6); const sx = calm ? 0 : shake * .22;
   cam.position.set(g.x - Math.sin(yaw) * D + (Math.random() - .5) * sx, g.y + H + (Math.random() - .5) * sx, g.z - Math.cos(yaw) * D); look.set(g.x + Math.sin(yaw) * 6 * (1 - tt), g.y + (tall ? .9 : .25) , g.z + Math.cos(yaw) * 6 * (1 - tt)); cam.lookAt(look);
   const hf = (tall ? 50 : 84) + u * (calm ? 0 : 9); cam.fov = clamp(2 * Math.atan(Math.tan(hf * Math.PI / 360) / cam.aspect) * 180 / Math.PI, 38, 78); cam.updateProjectionMatrix();
   if (world.spot) { const k = camYaw; world.spot.position.set(g.x + Math.sin(k) * 2.4, g.y + 1.1, g.z + Math.cos(k) * 2.4); world.spot.target.position.set(g.x + Math.sin(k) * 24, g.y - .6, g.z + Math.cos(k) * 24); }
-  snd.engine(clamp(u / 1.04, 0, 1), cd > 0 ? .2 : me.gas ? 1 : .25, me.spec.pitch, me.dirt, clamp(me.slip, 0, 1), true); hud();
+  const near2 = race.cars.filter(c => !c.me).map(c => { const q = c.car.group.position, dx = q.x - cam.position.x, dz = q.z - cam.position.z, dist = Math.hypot(dx, dz); return { id: c.spec.id, key: c.name, snd: c.spec.snd, u: c.v / race.lv.v, dist, pan: clamp((-dx * Math.cos(camYaw) + dz * Math.sin(camYaw)) / Math.max(4, dist), -1, 1), rel: (c.v - me.v) * Math.sign(c.s - me.s) }; }).sort((a, b) => a.dist - b.dist).slice(0, 2);
+  snd.drive({ dt, id: me.spec.id, snd: me.spec.snd, u, gas: cd > 0 ? (Math.sin(time * 5) > .55 ? .8 : 0) : me.end !== null ? .4 : me.gas ? 1 : 0, free: cd > 0, dirt: me.dirt, skid: clamp(me.slip, 0, 1), rivals: near2 }); hud();
   if (me.end !== null && state === 'race' && (endT -= dt) <= 0) results();
 }
 // resolução adaptativa para manter a fluidez
@@ -181,7 +185,7 @@ let ft = 16, slow = 0; function adapt(dt) { ft = lerp(ft, dt * 1000, .05); if (o
 function loop(now) {
   requestAnimationFrame(loop); if (!world || busy) { clock = now; return; } const dt = clock ? Math.min(.1, (now - clock) / 1000) : .016; clock = now; if (dt <= 0) return; if (state === 'pausa') return;
   time += dt; if (race) frameRace(dt); else if (hero) setCamMenu();
-  for (const d of dust) if (d.l > 0) { d.l -= dt * 1.5; d.s.position.addScaledVector(d.v, dt); d.s.scale.addScalar(dt * 3); d.s.material.opacity = Math.max(0, d.l) * .5; if (d.l <= 0) d.s.visible = false; }
+  for (const d of dust) if (d.l > 0) { d.l -= dt * 1.5; d.s.position.addScaledVector(d.v, dt); if (d.k === 2) { d.v.y -= 12 * dt; d.s.material.opacity = 1; } else { d.s.scale.addScalar(dt * 3); d.s.material.opacity = Math.max(0, d.l) * .5; } if (d.l <= 0) d.s.visible = false; }
   world.update(time, (race ? race.me.car : hero).group.position); renderer.render(world.scene, cam); adapt(dt);
 }
 window.corrida = { get state() { return state; }, get race() { return race; }, get world() { return world; }, renderer, opt };

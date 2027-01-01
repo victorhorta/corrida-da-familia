@@ -3,7 +3,7 @@
 Jogo de corrida 3D que roda no navegador do celular, feito para crianças pequenas: duas setas grandes, aceleração automática e câmera sempre atrás do carro.
 
 - 3 pistas: Ilha do Sol, Serra Dourada e Cidade Neon
-- 6 carros: Falcão, Joaninha, Pimenta, Trilha, Touro e Raio (5 cores cada)
+- 8 carros: Falcão, Joaninha, Pimenta, Trilha, Touro, Raio, Trovão e Gigante (5 cores cada)
 - Largada sempre em último, 3 voltas por padrão, mapa, velocímetro e classificação final
 - Opções: aceleração automática, ajuda na direção, dificuldade, voltas, adversários, câmera, mapa, som, qualidade e nome do piloto
 
@@ -27,4 +27,4 @@ Para publicar no GitHub Pages: Settings > Pages > Deploy from a branch > `main` 
 
 Testes: `npm test` simula corridas completas. `test/play.cjs` e `test/ui.cjs` usam Playwright com a pasta servida em `127.0.0.1:8123`.
 
-`lib/` traz o Three.js 0.186.1 (MIT); `tex/grass.jpg` e `tex/water.jpg` vêm dos exemplos do Three.js. As demais fotos em `tex/` são do Poly Haven (CC0).
+`lib/` traz o Three.js 0.186.1 (MIT); `tex/grass.jpg` e `tex/water.jpg` vêm dos exemplos do Three.js. As demais fotos em `tex/` são do Poly Haven (CC0), inclusive a folhagem das árvores (`folhas`, `pinho` e `moita`), renderizada a partir dos modelos island_tree_02, fir_sapling e fern_02.

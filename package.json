@@ -4,7 +4,7 @@
   "description": "Jogo de corrida 3D para celular",
   "scripts": {
     "start": "npx serve .",
-    "test": "node test/sim.mjs"
+    "test": "node test/sim.mjs && node test/som.mjs"
   },
   "keywords": [],
   "author": "",
