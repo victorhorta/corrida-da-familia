@@ -1,5 +1,5 @@
 """Recorta e junta os gritos (gravações humanas; ver som/CREDITOS.md).
-uso: na pasta com os pacotes Debian hedgewars-data/ e nexuiz-data/ extraídos (e os .pk3 abertos em data.d/) e oh-my-god-meme.mp3: python3 gritos.py; saída em ../v2"""
+uso: na pasta com os pacotes Debian hedgewars-data/ e nexuiz-data/ extraídos (e os .pk3 abertos em data.d/), oh-my-god-meme.mp3 e faaah.mp3: python3 gritos.py; saída em ../v2"""
 import subprocess,numpy as np,scipy.io.wavfile as wf,json,sys
 from scipy.signal import butter,sosfilt
 SR=44100;H='hedgewars-data/usr/share/games/hedgewars/Data/Sounds/voices/';N='nexuiz-data/usr/share/games/nexuiz/data/data.d/sound/player/'
@@ -7,7 +7,7 @@ import glob
 TC=.9
 N=glob.glob('nexuiz-data/**/soldier/coms/taunt3.ogg',recursive=True)[0]
 T=glob.glob('nexuiz-data/**/torus/letsgo.ogg',recursive=True)[0]
-C={'omg':['oh-my-god-meme.mp3'],'letsgo':['Surfer/Yessir',T],'awesome':['Surfer/Brilliant','Surfer/Amazing','Default/Brilliant'],'yeah':[N],'woohoo':['HillBilly/Victory','Surfer/Kamikaze'],'gotthis':['Surfer/Watchthis','Surfer/Thisoneismine'],'noway':['Surfer/Nooo','Surfer/Whatthe'],'uhoh':['Surfer/Uh-oh','Surfer/Oops'],'comeon':['Surfer/Comeonthen','Surfer/Hurry'],'final':['Surfer/Incoming'],'youwin':['Surfer/Victory']}
+C={'omg':['oh-my-god-meme.mp3'],'faaah':['faaah.mp3'],'letsgo':['Surfer/Yessir',T],'awesome':['Surfer/Brilliant','Surfer/Amazing','Default/Brilliant'],'yeah':[N],'woohoo':['HillBilly/Victory','Surfer/Kamikaze'],'gotthis':['Surfer/Watchthis','Surfer/Thisoneismine'],'noway':['Surfer/Nooo','Surfer/Whatthe'],'uhoh':['Surfer/Uh-oh','Surfer/Oops'],'comeon':['Surfer/Comeonthen','Surfer/Hurry'],'final':['Surfer/Incoming'],'youwin':['Surfer/Victory']}
 def load(p):
     p=p if p.endswith(('.ogg','.mp3')) else H+p+'.ogg';return np.frombuffer(subprocess.run(['ffmpeg','-loglevel','error','-i',p,'-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,'<f4').astype(float)
 def clean(x,name):
