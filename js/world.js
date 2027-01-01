@@ -83,7 +83,8 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   const sun = new THREE.DirectionalLight(th.sunC, th.sunI), sd = new THREE.Vector3(...th.sun).normalize(); sun.castShadow = true; G.add(sun, sun.target);
   const sb = q > 1 ? 48 : 34; Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, near: 10, far: 260 }); sun.shadow.mapSize.setScalar(q > 1 ? 2048 : 1024); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.intensity = city ? .6 : 1;
   await step(.25);
-  const grass = await T.load(new URL('../tex/grass.jpg', import.meta.url).href), B = T.ground(city ? 'calcada' : beach ? 'areia' : 'terra');
+  const grass = await T.load(new URL('../tex/grass.jpg', import.meta.url).href), ph = (f, o) => T.load(new URL('../tex/' + f, import.meta.url).href, o);
+  const [asf, asfN, B, casca] = await Promise.all([ph('asfalto.jpg'), ph('asfalto-n.jpg', { srgb: false }), city ? T.ground('calcada') : ph(beach ? 'areia.jpg' : 'terra.jpg'), ph(beach ? 'palmeira.jpg' : 'casca.jpg')]);
 
   // ---------- relevo ----------
   const wild = (x, z, d) => {
@@ -115,8 +116,8 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   const prop = new THREE.Group(); G.add(prop);
   const add = (g, m, { cast = 0, recv = 1, to = G } = {}) => { const o = new THREE.Mesh(track(g), m); o.castShadow = !!cast; o.receiveShadow = !!recv; to.add(o); return o; };
   const M = o => track(new THREE.MeshStandardMaterial(o));
-  const an = T.asphaltN().clone(); an.repeat.set(5, 5); track(an);
-  const road = M({ map: T.asphalt(city), normalMap: an, normalScale: new THREE.Vector2(.6, .6), roughness: city ? .42 : .82, vertexColors: true });
+  const an = asfN.clone(); an.needsUpdate = true; an.repeat.set(4, 4); track(an);
+  const road = M({ map: T.asphalt(city, asf), normalMap: an, normalScale: new THREE.Vector2(.9, .9), roughness: city ? .42 : .82, vertexColors: true });
   // em pedaços para o recorte por câmera
   const seg = (f, k = 8) => { for (let i = 0; i < k; i++) f(Math.round(tk.N * i / k), Math.round(tk.N * (i + 1) / k)); };
   const roadC = (i, d) => { const v = .88 + fbm(i / 9, d / 9 + 4, 3) * .26; return [v, v, v]; };
@@ -155,7 +156,7 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   const obj = new THREE.Object3D(), mat4 = (x, y, z, s = 1, ry = 0, sy = s) => { obj.position.set(x, y, z); obj.rotation.set(0, ry, 0); obj.scale.set(s, sy, s); obj.updateMatrix(); return obj.matrix.clone(); };
   let lampPos = [];
   if (!city) {
-    const fm = t => track(new THREE.MeshStandardMaterial({ map: t, alphaTest: .42, side: THREE.DoubleSide, roughness: .85, envMapIntensity: .6 })), bk = M({ map: T.bark(), roughness: .95 });
+    const fm = t => track(new THREE.MeshStandardMaterial({ map: t, alphaTest: .42, side: THREE.DoubleSide, roughness: .85, envMapIntensity: .6 })), bk = M({ map: casca, roughness: .95 });
     const spread = (kind, count, near, far, ok) => { const [g, t, tx] = treeGeo(kind, kind.length); track(g); track(t); const L = []; for (let i = 0; L.length < count && i < count * 14; i++) { const s = R() * tk.L, side = R() < .5 ? -1 : 1, p = tk.at(s), d = side * (near + (far - near) * R() ** 1.7), x = p.x - Math.cos(p.h) * d, z = p.z + Math.sin(p.h) * d, nr = tk.near(x, z); if (nr.d < near - 1 || (nr.d < hw + 24 && (s < 50 || s > tk.L - 65))) continue; const y = height(x, z, nr); if (!ok(x, z, y)) continue; L.push(mat4(x, y - .15, z, .8 + R() * .55, R() * 6.3)); } inst([g, t], [fm(tx), bk], L, { cast: [1, 1] }); };
     const den = [.45, .75, 1][q];
     if (beach) { spread('coqueiro', 260 * den, hw + 9.5, 75, (x, z, y) => y > .9); spread('folha', 150 * den, hw + 16, 95, (x, z, y) => tk.inside(x, z)); }
@@ -163,7 +164,7 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
     // tufos de capim na beira da pista
     if (q > 0) { const a = card(1.3, .55).translate(0, .25, 0), g = mergeGeometries([a, a.clone().rotateY(1.05), a.clone().rotateY(2.1)]), nn = g.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); track(g); const L = []; for (let i = 0; i < (q > 1 ? 3600 : 1700); i++) { const s = R() * tk.L, d = (R() < .5 ? -1 : 1) * (hw + 2.4 + R() ** 1.4 * 15), p = tk.at(s), x = p.x - Math.cos(p.h) * d, z = p.z + Math.sin(p.h) * d, nr = tk.near(x, z); if (nr.d < hw + 2) continue; L.push(mat4(x, (nr.d < hw + 11 ? nr.y - .07 : height(x, z, nr)) - .03, z, .6 + R() * .8, R() * 6.3)); } inst([g], [fm(T.blades())], L, { cast: [0], cell: 70 }); }
     // pedras
-    { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .72 + fbm(x * 1.7 + 5, z * 1.7 + y * 2.3 + 5, 3) * .6; p.setXYZ(i, x * k * 1.2, y * k * .8, z * k); } g.computeVertexNormals(); track(g); const L = []; for (let i = 0; i < 70; i++) { const s = R() * tk.L, d = (R() < .5 ? -1 : 1) * (hw + 10 + R() * 60), p = tk.at(s), x = p.x - Math.cos(p.h) * d, z = p.z + Math.sin(p.h) * d, nr = tk.near(x, z); if (nr.d < hw + 9 || s < 50 || s > tk.L - 65) continue; L.push(mat4(x, height(x, z, nr), z, .5 + R() * 1.7, R() * 6.3)); } inst([g], [M({ color: beach ? 0x9a8f80 : 0x77706a, roughness: .95, map: T.ground('terra') })], L); }
+    { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .72 + fbm(x * 1.7 + 5, z * 1.7 + y * 2.3 + 5, 3) * .6; p.setXYZ(i, x * k * 1.2, y * k * .8, z * k); } g.computeVertexNormals(); track(g); const L = []; for (let i = 0; i < 70; i++) { const s = R() * tk.L, d = (R() < .5 ? -1 : 1) * (hw + 10 + R() * 60), p = tk.at(s), x = p.x - Math.cos(p.h) * d, z = p.z + Math.sin(p.h) * d, nr = tk.near(x, z); if (nr.d < hw + 9 || s < 50 || s > tk.L - 65) continue; L.push(mat4(x, height(x, z, nr), z, .5 + R() * 1.7, R() * 6.3)); } inst([g], [M({ color: beach ? 0x9a8f80 : 0x77706a, roughness: .95, map: B })], L); }
   } else {
     // prédios
     const by = [[], [], [], []], U = 26, boxB = (w, h, d, x, z, ry, k) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(), u = g.attributes.uv, nn = g.attributes.normal; const o = Math.floor(R() * 8) / 8; for (let i = 0; i < u.count; i++) { if (Math.abs(nn.getY(i)) > .5) u.setXY(i, .002, .002); else u.setXY(i, u.getX(i) * Math.round((Math.abs(nn.getX(i)) > .5 ? d : w) / U * 8) / 8 + o, u.getY(i) * Math.round(h / 38 * 12) / 12 + o); } g.rotateY(ry); g.translate(x, h / 2 - .2, z); by[k].push(g); };

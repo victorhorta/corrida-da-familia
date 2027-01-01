@@ -18,11 +18,12 @@ function normalFrom(h, n, k) { // mapa de normais a partir de alturas
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = h[j * n + (i + 1) % n] - h[j * n + (i + n - 1) % n], b = h[((j + 1) % n) * n + i] - h[((j + n - 1) % n) * n + i], l = Math.hypot(a * k, b * k, 1), q = (j * n + i) * 4; im.data[q] = 127.5 - a * k / l * 127; im.data[q + 1] = 127.5 + b * k / l * 127; im.data[q + 2] = 127.5 + 127 / l; im.data[q + 3] = 255; }
   x.putImageData(im, 0, 0); return tex(c, { srgb: false });
 }
-export const asphalt = night => once('asf' + night, () => {
+export const asphalt = (night, photo) => once('asf' + night, () => { // foto de asfalto + marcas de pneu + faixas pintadas
+  const [pc, px] = cv(512); px.drawImage(photo.image, 0, 0, 512, 512); const ph = px.getImageData(0, 0, 512, 512).data, pw = photo.image.width > 8;
   const n = 1024, [c, x] = cv(n), im = x.createImageData(n, n), r = rng(7), base = night ? 50 : 74;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const u = i / n, lane = Math.exp(-(((Math.abs(u - .5) - .1) / .05) ** 2)) * .6 + Math.exp(-(((Math.abs(u - .5) - .3) / .07) ** 2)) * .35;
-    let v = base + (r() - .5) * 34 + (fbm(i / 128, j / 128, 4, 8) - .47) * 44 - lane * 13; if (r() > .985) v += 34;
+    const g = ph[((j % 512) * 512 + i % 512) * 4]; let v = base + (pw ? (g - 131) * .8 + (r() - .5) * 12 : (r() - .5) * 34) + (fbm(i / 128, j / 128, 4, 8) - .47) * 36 - lane * 13;
     const q = (j * n + i) * 4; im.data[q] = v * 1.01; im.data[q + 1] = v; im.data[q + 2] = v * (night ? 1.06 : .985); im.data[q + 3] = 255;
   }
   x.putImageData(im, 0, 0);
