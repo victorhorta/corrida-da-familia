@@ -62,7 +62,7 @@ function pose(car, s, d, a = 0, roll = 0, pitch = 0) { const p = world.track.at(
 
 // ---------- menu ----------
 function outline(def, px) { const t = makeTrack(def), [a, b, c, d] = t.box, k = (px - 16) / Math.max(b - a, d - c); let s = ''; for (let i = 0; i < t.N; i += 4) s += (i ? 'L' : 'M') + (px / 2 - (t.X[i] - (a + b) / 2) * k).toFixed(1) + ' ' + (px / 2 - (t.Z[i] - (c + d) / 2) * k).toFixed(1); return s + 'Z'; }
-$('pistas').innerHTML = TRACKS.map((t, i) => `<button class="pista ${t.id}" id="pista-${t.id}" data-i="${i}"><svg viewBox="0 0 72 72" aria-hidden="true"><path d="${outline(t, 72)}"/></svg><span><b>${t.name}</b><small>${t.sub}</small></span></button>`).join('');
+$('pistas').innerHTML = TRACKS.map((t, i) => `<button class="pista ${t.id}" id="pista-${t.id}" data-i="${i}"><svg viewBox="0 0 72 72" aria-hidden="true"><path d="${outline(t, 72)}"/></svg><span><b>${t.name.replace(' de ', ' de\u00a0')}</b><small>${t.sub}</small></span></button>`).join('');
 $('pistas').onclick = async e => { const b = e.target.closest('button'); if (!b || busy || +b.dataset.i === opt.track) return; snd.initAudio(); snd.click(); opt.track = +b.dataset.i; snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); save(); menuUI(); await loadWorld(); };
 function menuUI() {
   const c = CARS[opt.car]; $('carro-nome').textContent = c.name; $('carro-tipo').textContent = c.kind;
@@ -78,7 +78,7 @@ function setCamMenu() {
   cam.up.set(0, 1, 0);
   const g = hero.group.position, h = world.track.at(-6, P).h, wide = vw / vh > 1.15, big = Math.max(0, hero.spec.h - 1.9), r = (wide ? 6.9 : 11.5) + big * 3.4; orbit += calm ? 0 : .0016;
   const a = h + Math.sin(orbit) * .5 + .62; cam.fov = wide ? 42 : 46; cam.position.set(g.x + Math.sin(a) * r, g.y + 1.55 + big * .8, g.z + Math.cos(a) * r); cam.lookAt(g.x, g.y + .62 + big * .7, g.z);
-  if (wide) cam.setViewOffset(vw, vh, vw * .2, vh * .05, vw, vh); else cam.setViewOffset(vw, vh, 0, vh * .2, vw, vh); cam.updateProjectionMatrix();
+  if (wide) cam.setViewOffset(vw, vh, vw * .18, vh * .13, vw, vh); else cam.setViewOffset(vw, vh, 0, vh * .2, vw, vh); cam.updateProjectionMatrix();
 }
 function screen(s) { state = s; document.body.dataset.s = s; }
 
