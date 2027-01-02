@@ -205,6 +205,9 @@ for r in ruas: # frentes das ruas transversais, para a cidade continuar ao fundo
     if r[0] >= 7.5 and L.length > 20 and L.distance(line) < 90: along(L, r[0] / 2 + 2.6, .10, 4)
 out += fill; print('reais', real, 'completados', len(fill), 'ruas', len(ruas), 'praças', len(parks))
 B = [[k, lv, *[round(c, 1) for p in list(g.exterior.coords)[:-1] for c in p]] for g, k, lv in out]
+# dois prédios de esquina que avançavam sobre a pista: contorno chanfrado, acompanhando a curva
+ESQ = {(-11.6, 44.8): [-17.3, 43.2, -13.2, 42.5, -9.4, 40.2, -6.7, 36.3, -5.4, 30.9, -15.3, 29.4], (118.4, -771.8): [118.4, -771.8, 118.0, -776.0, 115.3, -780.9, 110.8, -783.8, 104.3, -785.6, 102.6, -774.3]}
+B = [[*b[:2], *ESQ.get((b[2], b[3]), b[2:])] for b in B]
 def rnd(p): return [round(p[0], 1), round(p[1], 1), p[2]]
 names = [[n, round(N[i][0], 1), round(N[i][1], 1)] for e in W if 'highway' in T(e) for n in [T(e).get('name')] if n and n not in (RG, AF) for i in e['nodes'] if Point(N[i]).distance(line) < 1.5]
 names = list({(n, round(x), round(z)): [n, x, z] for n, x, z in names}.values())
