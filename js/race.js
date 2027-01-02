@@ -41,8 +41,9 @@ export class Race {
         if (this.opt.auto || this.opt.help === 'muita') vt = Math.min(vt, this.curveV(c.s, c.v, sp.grip * 1.12));
         if (off > .6) vt = Math.min(vt, lv.v * (this.opt.help === 'muita' ? .6 : .48)); if (input.brake) vt = 0; c.gas = gas && !input.brake;
       }
+      const ls = tk.laco && tk.mod(c.s), imp = tk.laco && this.go && ls > tk.laco.a - 44 && ls < tk.laco.b; if (imp) vt = Math.max(vt, 31); // as setas empurram: ninguém para de cabeça para baixo
       if (!this.go) { vt = 0; c.v = 0; }
-      c.v = vt > c.v ? Math.min(vt, c.v + acc * (1.08 - .8 * c.v / (lv.v * 1.05)) * dt) : Math.max(vt, c.v - (c.me && input.brake && !c.end ? 30 : off > .6 ? 20 : c.me && vt === 0 ? 7 : 16) * dt);
+      c.v = vt > c.v ? Math.min(vt, c.v + acc * (1.08 - .8 * c.v / (lv.v * 1.05)) * dt) : Math.max(vt, c.v - (c.me && input.brake && !c.end ? 30 : off > .6 ? 20 : c.me && vt === 0 ? 7 : 16) * dt); if (imp && c.v < 30) c.v = Math.min(30, c.v + 34 * dt);
       const u = c.v / lv.v, dsdt = c.v * Math.cos(c.a) / Math.max(.5, 1 - k * c.d); c.steer += (st - c.steer) * Math.min(1, dt * 9);
       const help = auto ? 'muita' : this.opt.help;
       if (help === 'muita') { // o carro já faz a curva; o botão escolhe o lado

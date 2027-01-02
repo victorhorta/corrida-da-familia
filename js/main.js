@@ -57,8 +57,8 @@ const colorOf = i => CARS[i].colors[(opt.color[CARS[i].id] ?? 0) % 5];
 function showHero() { if (hero) { world.scene.remove(hero.group); hero.dispose(); } hero = makeCar(CARS[opt.car].id, colorOf(opt.car)); world.scene.add(hero.group); pose(hero, -6, 0); }
 function clearCars() { racers.forEach(r => { world?.scene.remove(r.car.group); r.car.dispose(); }); racers = []; race = null; }
 
-const P = {};
-function pose(car, s, d, a = 0, roll = 0, pitch = 0) { const p = world.track.at(s, P), g = car.group; g.position.set(p.x - Math.cos(p.h) * d, p.y, p.z + Math.sin(p.h) * d); g.rotation.set(-Math.atan(p.g), p.h - a, 0, 'YXZ'); car.body.rotation.z = roll; car.body.rotation.x = pitch; return g; }
+const P = {}, eul = new THREE.Euler(), giro = new THREE.Quaternion(), CIMA = new THREE.Vector3(0, 1, 0);
+function pose(car, s, d, a = 0, roll = 0, pitch = 0) { const p = world.track.at(s, P), g = car.group; g.position.set(p.x - Math.cos(p.h) * d, p.y, p.z + Math.sin(p.h) * d); if (world.track.laco && p.p) { g.rotation.order = 'YXZ'; g.quaternion.setFromEuler(eul.set(-p.p, p.h, 0, 'YXZ')).multiply(giro.setFromAxisAngle(CIMA, -a)); } else g.rotation.set(-Math.atan(p.g), p.h - a, 0, 'YXZ'); car.body.rotation.z = roll; car.body.rotation.x = pitch; return g; }
 
 // ---------- menu ----------
 function outline(def, px) { const t = makeTrack(def), [a, b, c, d] = t.box, k = (px - 16) / Math.max(b - a, d - c); let s = ''; for (let i = 0; i < t.N; i += 4) s += (i ? 'L' : 'M') + (px / 2 - (t.X[i] - (a + b) / 2) * k).toFixed(1) + ' ' + (px / 2 - (t.Z[i] - (c + d) / 2) * k).toFixed(1); return s + 'Z'; }
@@ -75,6 +75,7 @@ const swap = k => { if (busy || state !== 'menu') return; snd.initAudio(); snd.c
 $('ant').onclick = () => swap(-1); $('prox').onclick = () => swap(1);
 $('cores').onclick = e => { const b = e.target.closest('button'); if (!b) return; snd.initAudio(); snd.click(); opt.color[CARS[opt.car].id] = +b.dataset.i; save(); menuUI(); hero.setColor(colorOf(opt.car)); };
 function setCamMenu() {
+  cam.up.set(0, 1, 0);
   const g = hero.group.position, h = world.track.at(-6, P).h, wide = vw / vh > 1.15, big = Math.max(0, hero.spec.h - 1.9), r = (wide ? 6.9 : 11.5) + big * 3.4; orbit += calm ? 0 : .0016;
   const a = h + Math.sin(orbit) * .5 + .62; cam.fov = wide ? 42 : 46; cam.position.set(g.x + Math.sin(a) * r, g.y + 1.55 + big * .8, g.z + Math.cos(a) * r); cam.lookAt(g.x, g.y + .62 + big * .7, g.z);
   if (wide) cam.setViewOffset(vw, vh, vw * .2, vh * .05, vw, vh); else cam.setViewOffset(vw, vh, 0, vh * .2, vw, vh); cam.updateProjectionMatrix();
@@ -96,7 +97,7 @@ const lv = { x: 0, z: 0, h: 1.7, y: 0, yaw: 0, pit: 0, vx: 0, vz: 0, fast: false
 async function livre() {
   if (busy) return; snd.initAudio(); snd.click(); $('opcoes').hidden = true; full(false); if (world.q !== Q() || world.id !== opt.track) await loadWorld();
   const t = world.track.at(4, P), casa = TRACKS[opt.track].id === 'pocos'; Object.assign(lv, { x: t.x, z: t.z, h: 1.7, yaw: t.h, pit: .03, vx: 0, vz: 0, k: {} }); if (casa) Object.assign(lv, { x: 2.2, z: 7.5, yaw: 1.98, pit: .3 }); lv.y = world.alt(lv.x, lv.z); lv.ptr.clear();
-  cam.clearViewOffset(); screen('livre'); drawMapBase(); snd.musicVol(.15); say('Arraste para olhar');
+  cam.up.set(0, 1, 0); cam.clearViewOffset(); screen('livre'); drawMapBase(); snd.musicVol(.15); say('Arraste para olhar');
 }
 $('bt-livre').onclick = livre; $('l-sair').onclick = () => { snd.click(); snd.musicVol(.25); screen('menu'); menuUI(); };
 $('l-rap').onclick = () => { lv.fast = !lv.fast; $('l-rap').setAttribute('aria-pressed', lv.fast); snd.click(); };
@@ -197,6 +198,15 @@ function confetti() { const c = $('confete'), x = c.getContext('2d'); c.width = 
 // ---------- laço ----------
 const v3 = new THREE.Vector3(), look = new THREE.Vector3();
 function puff(c, kind) { const d = dust[di = (di + 1) % dust.length], g = c.car.group, s = Math.random() < .5 ? -1 : 1; d.l = 1; d.k = kind; d.s.visible = true; v3.set(s * .75, .2, -1.5).applyMatrix4(g.matrixWorld); d.s.position.copy(v3); d.v.set((Math.random() - .5) * 2, .8 + Math.random(), (Math.random() - .5) * 2); d.s.material.color.set(kind ? 0xb9b9bd : world.night ? 0x4a4a55 : TRACKS[opt.track].id === 'praia' ? 0xe2cfa4 : 0xa98a63); d.s.scale.setScalar(.8); }
+// no looping a câmera anda pela própria pista, girando junto com o carro
+const PA = {}, pa = new THREE.Vector3(), pb = new THREE.Vector3();
+function camLoop(me, D, H, tall) {
+  const tk = world.track, L = tk.laco, s = tk.mod(me.s), w0 = clamp((s - L.a + 26) / 20, 0, 1) * clamp((L.b + D + 26 - s) / 20, 0, 1), w = w0 * w0 * (3 - 2 * w0); cam.up.set(0, 1, 0); if (w <= 0) { noLoop = false; return; }
+  if (!noLoop && s > L.a - 8 && s < L.b) { noLoop = true; say('Looping!', 'big'); snd.shout(['woohoo', 'awesome'], 3, true); }
+  const ponto = (q, h, o) => { const p = tk.at(q, PA), c = Math.cos(p.p), v = Math.sin(p.p), d = me.d * .8; return o.set(p.x - Math.cos(p.h) * d - Math.sin(p.h) * v * h, p.y + c * h, p.z + Math.sin(p.h) * d - Math.cos(p.h) * v * h); };
+  cam.position.lerp(ponto(me.s - D, H, pa), w); look.lerp(ponto(me.s + .4, tall ? 1.2 : .7, pa), w); const q = tk.at(me.s - D * .4, PA), v = Math.sin(q.p); cam.up.lerp(pb.set(-Math.sin(q.h) * v, Math.cos(q.p), -Math.cos(q.h) * v), w).normalize();
+}
+let noLoop = false;
 function frameRace(dt) {
   inp.steer = (held('dir') ? 1 : 0) - (held('esq') ? 1 : 0); inp.gas = held('gas'); inp.brake = held('freio');
   if (cd > 0) { const b = Math.ceil(cd - .0); cd -= dt; const a = Math.ceil(cd); if (a !== b && a < 4 && a > 0) { $('luzes').dataset.n = 4 - a; snd.beep(false); say(String(a), 'num'); } if (cd <= 0) { race.go = true; $('luzes').dataset.n = 4; snd.beep(true); snd.shout('letsgo', 0, true); say('Já!', 'num go'); setTimeout(() => $('luzes').hidden = true, 900); } }
@@ -206,9 +216,9 @@ function frameRace(dt) {
   // câmera atrás do carro
   const me = race.me, g = me.car.group.position, h = world.track.at(me.s, P).h - me.a * .55, tall = vh > vw, u = me.v / race.lv.v, near = opt.cam === 'perto'; if (camYaw === null) camYaw = h; let dy = h - camYaw; while (dy > Math.PI) dy -= 6.2832; while (dy < -Math.PI) dy += 6.2832; camYaw += dy * Math.min(1, dt * 7);
   const over = me.end !== null, tt = over ? clamp((race.t - me.end) / 3, 0, 1) : 0, yaw = camYaw + tt * tt * 2.5, D = (near ? 5.4 : 7.1) + u * .9 + (me.spec.len - 4.4) * .7 + Math.max(0, me.spec.h - 1.9) * 2.2, H = (near ? 1.95 : 2.6) + Math.max(0, me.spec.h - 1.9) * 1.1 - tt * .9; shake = Math.max(0, shake - dt * 1.6); const sx = calm ? 0 : shake * .22;
-  cam.position.set(g.x - Math.sin(yaw) * D + (Math.random() - .5) * sx, g.y + H + (Math.random() - .5) * sx, g.z - Math.cos(yaw) * D); look.set(g.x + Math.sin(yaw) * 6 * (1 - tt), g.y + (tall ? .9 : .25) , g.z + Math.cos(yaw) * 6 * (1 - tt)); cam.lookAt(look);
+  cam.position.set(g.x - Math.sin(yaw) * D + (Math.random() - .5) * sx, g.y + H + (Math.random() - .5) * sx, g.z - Math.cos(yaw) * D); look.set(g.x + Math.sin(yaw) * 6 * (1 - tt), g.y + (tall ? .9 : .25) , g.z + Math.cos(yaw) * 6 * (1 - tt)); if (world.track.laco && !over) camLoop(me, D, H, tall); cam.lookAt(look);
   const hf = (tall ? 50 : 84) + u * (calm ? 0 : 9); cam.fov = clamp(2 * Math.atan(Math.tan(hf * Math.PI / 360) / cam.aspect) * 180 / Math.PI, 38, 78); cam.updateProjectionMatrix();
-  if (world.spot) { const k = camYaw; world.spot.position.set(g.x + Math.sin(k) * 2.4, g.y + 1.1, g.z + Math.cos(k) * 2.4); world.spot.target.position.set(g.x + Math.sin(k) * 24, g.y - .6, g.z + Math.cos(k) * 24); }
+  if (world.spot) { const k = camYaw; world.spot.position.set(g.x + Math.sin(k) * 2.4, g.y + 1.1, g.z + Math.cos(k) * 2.4); world.spot.target.position.set(g.x + Math.sin(k) * 24, g.y - .6, g.z + Math.cos(k) * 24); const p = world.track.at(me.s, P).p; if (world.track.laco && p) { world.spot.position.copy(cam.position); world.spot.target.position.copy(look); } }
   const near2 = race.cars.filter(c => !c.me).map(c => { const q = c.car.group.position, dx = q.x - cam.position.x, dz = q.z - cam.position.z, dist = Math.hypot(dx, dz); return { id: c.spec.id, key: c.name, snd: c.spec.snd, u: c.v / race.lv.v, dist, pan: clamp((-dx * Math.cos(camYaw) + dz * Math.sin(camYaw)) / Math.max(4, dist), -1, 1), rel: (c.v - me.v) * Math.sign(c.s - me.s) }; }).sort((a, b) => a.dist - b.dist).slice(0, 2);
   snd.drive({ dt, id: me.spec.id, snd: me.spec.snd, u, gas: cd > 0 ? (Math.sin(time * 5) > .55 ? .8 : 0) : me.end !== null ? .4 : me.gas ? 1 : 0, free: cd > 0, dirt: me.dirt, skid: clamp(me.slip, 0, 1), rivals: near2 }); hud();
   if (me.end !== null && state === 'race' && (endT -= dt) <= 0) results();
