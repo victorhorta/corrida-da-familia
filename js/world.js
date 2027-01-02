@@ -242,9 +242,10 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   await step(.95);
   prop.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   const snap = new THREE.Vector3();
-  return { scene: G, track: tk, dentro, alt: (x, z) => Math.max(height(x, z) + (real ? .2 : .1), beach ? .3 : -1e9), outs, arch, theme: th, sun, spot, night: !!th.night,
+  let luzV = null; return { scene: G, track: tk, dentro, alt: (x, z) => Math.max(height(x, z) + (real ? .2 : .1), beach ? .3 : -1e9), outs, arch, theme: th, sun, spot, night: !!th.night,
     update(t, f, s = 1) { cull?.(f); anima?.(t); windT.value = t % 3600; // luz acompanha o jogador
-      const g = sb * 2 / sun.shadow.mapSize.x * 4; snap.set(Math.round(f.x / g) * g, f.y, Math.round(f.z / g) * g); sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(sd, 130); if (wn) wn.offset.set(t * .006, t * .009); },
+      const g = sb * 2 / sun.shadow.mapSize.x * 4; snap.set(Math.round(f.x / g) * g, f.y, Math.round(f.z / g) * g); sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(luzV || sd, 130); if (wn) wn.offset.set(t * .006, t * .009); },
+    luz(v) { luzV = v; }, // o pódio vira o sol para a frente dele
     setExposure(r) { r.toneMappingExposure = th.exp; },
     dispose() { own.forEach(o => o.dispose?.()); sky.rt.dispose(); sky.env.dispose(); sun.shadow.map?.dispose(); } };
 }

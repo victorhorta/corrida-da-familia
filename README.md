@@ -59,7 +59,8 @@ A volta tem 1,95 km e segue as ruas e mãos reais: Rio Grande do Sul (largada na
 Botão **Campeonato** na tela inicial: cinco corridas (uma por pista) com os mesmos adversários. Escolha 1, 2 ou 3 voltas, o número de adversários e a dificuldade.
 
 - Pontos por corrida: 15, 12, 10, 8, 7, 6, 5, 4. No empate vale quem tem mais vitórias, depois a última corrida.
-- Depois de cada chegada: câmera aérea, resultado, pódio em 3D e classificação parcial. No fim, a tela do carro com o piloto.
+- Na corrida simples também há câmera aérea e pódio antes do resultado.
+- Depois de cada chegada: câmera aérea, resultado, pódio em 3D montado dentro da própria pista (areia de Copacabana, Basílica de Poços, looping da Neon...) e classificação parcial. No fim, a tela do carro com o piloto.
 - O andamento fica salvo no aparelho: dá para sair e continuar depois.
 - Código: `js/copa.js` (regras), `js/piloto.js` (piloto e troféus), `js/podio.js` (cenas). Sons: `tools/musica3.py`.
-- Testes: `node test/copa.mjs`, `node test/copa.cjs menu ganha`, `node test/copa.cjs 5 perde`, `node test/cena.cjs`.
+- Testes: `node test/copa.mjs`, `node test/copa.cjs menu ganha`, `node test/copa.cjs 5 perde`, `node test/podios.cjs 4 "rio|12"`, `node test/cena.cjs`.

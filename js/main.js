@@ -49,6 +49,7 @@ let world = null, race = null, state = 'load', racers = [], hero = null, orbit =
 const dust = []; { const t = glow(); for (let i = 0; i < 34; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; dust.push({ s, l: 0, v: new THREE.Vector3() }); } } let di = 0;
 
 async function loadWorld() {
+  fechaCena();
   busy = true; $('carregando').hidden = false; const bar = $('barra'), q = Q(); setDpr(); resize();
   clearCars(); hero?.dispose(); hero = null; const old = world; world = null; old?.dispose();
   world = await buildWorld(renderer, TRACKS[opt.track], q, p => bar.style.width = p * 100 + '%'); world.q = q; world.id = opt.track; world.setExposure(renderer); dust.forEach(d => world.scene.add(d.s));
@@ -134,7 +135,7 @@ $('bt-full').onclick = () => { snd.initAudio(); full(true); };
 // ---------- corrida ----------
 const NAMES = ['Bia', 'Léo', 'Duda', 'Caio', 'Nina', 'Tico', 'Lulu'];
 function start() {
-  clearCars(); if (hero) { world.scene.remove(hero.group); hero.dispose(); hero = null; }
+  fechaCena(); clearCars(); if (hero) { world.scene.remove(hero.group); hero.dispose(); hero = null; }
   if (copa) { // mesmos pilotos do começo ao fim; a ordem do grid (e da força) varia um pouco a cada pista
     const L = copa.pilotos.map((p, k) => ({ p, k })), rv = L.filter(x => !x.p.me).map(x => ({ ...x, o: x.k + Math.random() * 3.2 })).sort((a, b) => a.o - b.o);
     for (const { p, k } of [...rv, ...L.filter(x => x.p.me)]) racers.push({ me: p.me, k, name: p.me ? opt.name : p.name, spec: CARS[p.car], color: p.color, car: makeCar(CARS[p.car].id, p.color, !!p.me || world.q > 1) });
@@ -176,12 +177,13 @@ function camAerea(me, dt) { // três tomadas que se revezam: helicóptero, grua 
 function aerea() { // começa sozinha depois da chegada; toque ou tempo levam aos resultados
   const i = race.results().findIndex(r => r.c.me); screen('aerea'); aereaT = calm ? 5 : 9; legenda(`${i + 1}º lugar`, `${opt.name}, ${TRACKS[opt.track].name}`, i < 3 ? i + 1 : 0); botoes('Continuar'); snd.music('chegada', .34); snd.fade(.55); document.body.classList.remove('fimv');
 }
+const posAerea = () => copa ? results() : podio(); // no campeonato os pontos vêm antes do pódio
 let aereaT = 0, cena = null, plano = -1;
 const legenda = (t, s, l = 0) => { $('leg-t').textContent = t; $('leg-s').textContent = s; const e = $('leg'); e.dataset.l = l; e.className = ''; void e.offsetWidth; e.className = 'entra'; }, botoes = (a, b) => { $('cena-1').textContent = a; $('cena-2').hidden = !b; if (b) $('cena-2').textContent = b; };
 function abreCena(c, s) { cena?.dispose(); cena = c; plano = -1; renderer.toneMappingExposure = c.exp; cam.clearViewOffset(); snd.quiet(); snd.fade(1); cena.P.onBate = k => k === 'bravo' ? snd.pisao() : snd.pulo(); $('fim').hidden = $('tabela').hidden = true; screen(s); }
 function fechaCena() { if (!cena) return; cena.dispose(); cena = null; world.setExposure(renderer); }
 function frameCena(dt) {
-  cena.update(dt, cam, vw / vh); if (state === 'podio' && cena.plano !== plano) { plano = cena.plano; const c = cena.top[plano]; legenda(`${plano + 1}º lugar: ${c.name}`, `${c.spec.name}, +${PONTOS[plano]} pontos`, plano + 1); snd.trofeu(plano); if (!plano) { snd.torcida(.75); snd.shout(c.me ? 'youwin' : 'awesome', 0, true); } }
+  cena.update(dt, cam, vw / vh); if (state === 'podio' && cena.plano !== plano) { plano = cena.plano; const c = cena.top[plano]; legenda(`${plano + 1}º lugar: ${c.name}`, c.spec.name + (copa ? `, +${PONTOS[plano]} pontos` : ''), plano + 1); snd.trofeu(plano); if (!plano) { snd.torcida(.75); snd.shout(c.me ? 'youwin' : 'awesome', 0, true); } }
 }
 
 // ---------- campeonato ----------
@@ -204,10 +206,10 @@ $('copa-ok').onclick = () => { if (busy) return; full(false); const d = opt.copa
 $('copa-c').onclick = () => { if (busy || !opt.copa) return; full(false); copa = opt.copa; correCopa(); };
 const piloto = (p, n) => ({ name: p.me ? opt.name : p.name, spec: CARS[p.car], color: p.color, me: p.me, n });
 function podio() { // os três primeiros desta corrida
-  const t = [...copa.pilotos].sort((a, b) => a.lug.at(-1) - b.lug.at(-1)).slice(0, 3).map(p => piloto(p, copa.pilotos.indexOf(p) + 1)), c = cenaPodio(renderer, Q(), t, TRACKS[opt.track].name); c.top = t; $('confete').hidden = true; abreCena(c, 'podio'); botoes('Classificação'); snd.music('podio', .42, true);
+  const t = copa ? [...copa.pilotos].sort((a, b) => a.lug.at(-1) - b.lug.at(-1)).slice(0, 3).map(p => piloto(p, copa.pilotos.indexOf(p) + 1)) : race.results().slice(0, 3).map(({ c }) => ({ name: c.name, spec: c.spec, color: c.color, me: c.me, n: race.cars.indexOf(c) + 1 })), c = cenaPodio(world.q, t, TRACKS[opt.track], world); c.top = t; race?.cars.forEach(c => c.car.group.visible = false); $('confete').hidden = true; abreCena(c, 'podio'); botoes(copa ? 'Classificação' : 'Resultado'); snd.music('podio', .42, true);
 }
 function mostraTabela() { // parcial: primeiro os pontos de antes, depois soma e reordena
-  fechaCena(); snd.calaTorcida(); const fim = acabou(copa), antes = tabela({ pilotos: copa.pilotos.map(p => ({ ...p, lug: p.lug.slice(0, -1), o: p })) }, 'ant'), dep = tabela(copa), ol = $('tab'), prox = TRACKS[copa.pistas[copa.i]];
+  snd.calaTorcida(); const fim = acabou(copa), antes = tabela({ pilotos: copa.pilotos.map(p => ({ ...p, lug: p.lug.slice(0, -1), o: p })) }, 'ant'), dep = tabela(copa), ol = $('tab'), prox = TRACKS[copa.pistas[copa.i]];
   $('tab-t').textContent = fim ? 'Classificação final' : 'Classificação do campeonato'; $('tab-s').textContent = fim ? `${copa.i} corridas completas` : `Corrida ${copa.i} de ${copa.pistas.length}. Próxima: ${prox.name}`; $('tab-ok').textContent = fim ? 'Ver o final' : 'Próxima corrida'; $('tab-x').hidden = fim;
   const li = p => { const e = document.createElement('li'); if (p.me) e.className = 'eu'; for (const [c, v] of [['pos', ''], ['sb', ''], ['cor', ''], ['nm', p.me ? opt.name : p.name], ['cr', CARS[p.car].name], ['gn', '+' + p.ganho], ['pt', '']]) { const s = document.createElement('span'); s.className = c; s.textContent = v; if (c === 'cor') s.style.background = p.color; e.append(s); } return e; }, E = new Map(antes.map(a => [a.o, li(a.o)]));
   const pinta = (L, f) => L.forEach((p, j) => { const e = E.get(p); e.children[0].textContent = `${j + 1}º`; e.children[6].innerHTML = `${Math.round(p.ant + p.ganho * f)} <small>pts</small>`; }), ordA = antes.map(a => a.o); ol.replaceChildren(...E.values()); pinta(ordA, 0); $('fim').hidden = true; $('tabela').hidden = false; screen('tabela'); snd.quiet(); snd.music('copa', .36); ol.querySelector('.eu')?.scrollIntoView({ block: 'nearest' });
@@ -218,7 +220,7 @@ function grandeFinal() {
   const L = tabela(copa), eu = copa.pilotos.find(p => p.me), pos = L.indexOf(eu) + 1, n = eu.lug.filter(x => x === 1).length; abreCena(cenaFinal(renderer, Q(), piloto(eu, 1), pos), 'final'); legenda(pos === 1 ? 'Campeão!' : `${pos}º no campeonato`, `${opt.name}: ${eu.pts} pontos${n ? `, ${n} ${n > 1 ? 'vitórias' : 'vitória'}` : ''}. ${pos === 1 ? 'A taça é sua!' : `Quem levou a taça: ${L[0].name}`}`, pos <= 3 ? pos : 0); botoes('Novo campeonato', 'Menu');
   if (pos === 1) { snd.music('campeao', .42, true); snd.torcida(.85); snd.shout('youwin', 0, true); setTimeout(() => state === 'final' && snd.shout('woohoo', 0, true), 2600); } else { snd.music('derrota', .4, true); snd.triste(); setTimeout(() => state === 'final' && snd.shout(['uhoh', 'noway'], 0, true), 1500); } opt.copa = null; save();
 }
-$('cena-1').onclick = async () => { if (busy) return; snd.click(); if (state === 'aerea') results(); else if (state === 'podio') mostraTabela(); else if (state === 'final') { await toMenu(); $('bt-copa').click(); } };
+$('cena-1').onclick = async () => { if (busy) return; snd.click(); if (state === 'aerea') posAerea(); else if (state === 'podio') copa ? mostraTabela() : results(); else if (state === 'final') { await toMenu(); $('bt-copa').click(); } };
 $('cena-2').onclick = () => { snd.click(); toMenu(); };
 $('f-podio').onclick = () => { snd.click(); podio(); };
 $('tab-ok').onclick = () => { if (busy) return; if (acabou(copa)) { snd.click(); grandeFinal(); } else correCopa(); };
@@ -294,18 +296,18 @@ function frameRace(dt) {
   if (world.spot) { const k = camYaw; world.spot.position.set(g.x + Math.sin(k) * 2.4, g.y + 1.1, g.z + Math.cos(k) * 2.4); world.spot.target.position.set(g.x + Math.sin(k) * 24, g.y - .6, g.z + Math.cos(k) * 24); const p = world.track.at(me.s, P).p; if (world.track.laco && p) { world.spot.position.copy(cam.position); world.spot.target.position.copy(look); } }
   const near2 = race.cars.filter(c => !c.me).map(c => { const q = c.car.group.position, dx = q.x - cam.position.x, dz = q.z - cam.position.z, dist = Math.hypot(dx, dz); return { id: c.spec.id, key: c.name, snd: c.spec.snd, u: c.v / race.lv.v, dist, pan: clamp((-dx * Math.cos(camYaw) + dz * Math.sin(camYaw)) / Math.max(4, dist), -1, 1), rel: (c.v - me.v) * Math.sign(c.s - me.s) }; }).sort((a, b) => a.dist - b.dist).slice(0, 2);
   snd.drive({ dt, id: me.spec.id, snd: me.spec.snd, u, gas: cd > 0 ? (Math.sin(time * 5) > .55 ? .8 : 0) : me.end !== null ? .4 : me.gas ? 1 : 0, free: cd > 0, dirt: me.dirt, skid: clamp(me.slip, 0, 1), rivals: near2 }); hud();
-  if (me.end !== null && state === 'race' && (endT -= dt) <= 0) aerea(); else if (state === 'aerea' && (aereaT -= dt) <= 0) results();
+  if (me.end !== null && state === 'race' && (endT -= dt) <= 0) aerea(); else if (state === 'aerea' && (aereaT -= dt) <= 0) posAerea();
 }
 // resolução adaptativa para manter a fluidez
 let ft = 16, slow = 0; function adapt(dt) { ft = lerp(ft, dt * 1000, .05); if (opt.quality !== 'auto' || state !== 'race' && state !== 'livre') return; slow += dt; if (slow < 1.2) return; slow = 0; if (ft > 23 && dpr > .7) dpr = Math.max(.7, dpr * .86); else if (ft > 30 && renderer.shadowMap.enabled && dpr <= .7) { renderer.shadowMap.enabled = false; world.sun.castShadow = false; } else if (ft < 17.4 && dpr < dprMax) dpr = Math.min(dprMax, dpr * 1.06); else return; renderer.setPixelRatio(dpr); renderer.setSize(vw, vh, false); }
 function loop(now) {
   requestAnimationFrame(loop); if (!world || busy) { clock = now; return; } const dt = clock ? Math.min(.1, (now - clock) / 1000) : .016; clock = now; if (dt <= 0) return; if (state === 'pausa') return;
-  time += dt; if (cena) { frameCena(dt); renderer.render(cena.scene, cam); return; } if (state === 'tabela') return;
+  time += dt; if (cena) { frameCena(dt); renderer.render(cena.scene, cam); return; } 
   if (state === 'livre') frameLivre(dt); else if (race) frameRace(dt); else if (hero) setCamMenu();
   for (const d of dust) if (d.l > 0) { d.l -= dt * 1.5; d.s.position.addScaledVector(d.v, dt); if (d.k === 2) { d.v.y -= 12 * dt; d.s.material.opacity = 1; } else { d.s.scale.addScalar(dt * 3); d.s.material.opacity = Math.max(0, d.l) * .5; } if (d.l <= 0) d.s.visible = false; }
   world.update(time, state === 'livre' ? foco : (race ? race.me.car : hero).group.position); renderer.render(world.scene, cam); adapt(dt);
 }
-window.corrida = { cam, lv, get state() { return state; }, get race() { return race; }, get world() { return world; }, get copa() { return copa; }, get cena() { return cena; }, renderer, opt, snd };
+window.corrida = { cam, lv, get state() { return state; }, get race() { return race; }, get world() { return world; }, get copa() { return copa; }, get cena() { return cena; }, verPodio(t) { const c = cenaPodio(world.q, t.map(([i, k, name]) => ({ spec: CARS[i], color: CARS[i].colors[k], name, n: i + 1 })), TRACKS[opt.track], world); c.top = []; if (hero) hero.group.visible = false; cena = c; return c; }, renderer, opt, snd };
 snd.setSound(opt.sound); snd.setMusic(opt.music); snd.setVoice(opt.voice); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); menuUI(); applyOpts();
 await Promise.race([document.fonts?.load?.('900 40px Saira') ?? 0, new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 await loadWorld(); screen('menu'); requestAnimationFrame(loop);
