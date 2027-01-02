@@ -14,13 +14,14 @@ const mobile = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefe
 const DEF = { car: 0, color: {}, track: 0, laps: 3, rivals: 5, level: 'facil', auto: true, help: 'muita', cam: 'longe', quality: 'auto', sound: true, music: true, voice: true, map: true, name: 'Você', best: {} };
 let opt = { ...DEF }; try { opt = { ...DEF, ...JSON.parse(localStorage.getItem('corrida') || '{}') }; } catch {}
 opt.car = clamp(opt.car | 0, 0, CARS.length - 1); opt.track = clamp(opt.track | 0, 0, TRACKS.length - 1); if (!LEVEL[opt.level]) opt.level = 'facil';
+const voltas = () => Math.min(opt.laps, TRACKS[opt.track].max || 99); // pistas longas limitam as voltas
 const save = () => { try { localStorage.setItem('corrida', JSON.stringify(opt)); } catch {} };
 const YN = [[true, 'Ligada'], [false, 'Desligada']];
 const OPTS = [
   ['auto', 'Aceleração automática', 'Ligada: o carro acelera sozinho e só é preciso virar.', YN],
   ['help', 'Ajuda na direção', 'Muita: o carro faz a curva sozinho e as setas só escolhem o lado.', [['muita', 'Muita'], ['pouca', 'Pouca'], ['nenhuma', 'Nenhuma']]],
   ['level', 'Dificuldade', 'Muda a velocidade da corrida e dos adversários.', [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']]],
-  ['laps', 'Voltas', '', [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']]],
+  ['laps', 'Voltas', 'No Rio de Janeiro é sempre uma: a ida e a volta completas.', [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']]],
   ['rivals', 'Adversários', '', [[1, '1'], [3, '3'], [5, '5'], [7, '7']]],
   ['cam', 'Câmera', 'Sempre atrás do carro.', [['perto', 'Perto'], ['longe', 'Longe']]],
   ['map', 'Mapa na tela', '', [[true, 'Ligado'], [false, 'Desligado']]],
@@ -68,7 +69,7 @@ function menuUI() {
   $('barras').innerHTML = ['Velocidade', 'Arranque', 'Curva'].map((n, i) => `<div><span>${n}</span><i><u style="width:${c.stat[i] * 20}%"></u></i></div>`).join('');
   $('cores').innerHTML = c.colors.map((k, i) => `<button style="--c:${k}" aria-label="Cor ${i + 1}" aria-pressed="${i === (opt.color[c.id] ?? 0)}" data-i="${i}"></button>`).join('');
   document.querySelectorAll('.pista').forEach((b, i) => b.setAttribute('aria-pressed', i === opt.track));
-  $('resumo').textContent = `${opt.laps} ${opt.laps > 1 ? 'voltas' : 'volta'}, ${opt.rivals + 1} carros, ${{ facil: 'fácil', medio: 'médio', dificil: 'difícil' }[opt.level]}`;
+  $('resumo').textContent = `${voltas()} ${voltas() > 1 ? 'voltas' : 'volta'}, ${opt.rivals + 1} carros, ${{ facil: 'fácil', medio: 'médio', dificil: 'difícil' }[opt.level]}`;
 }
 const swap = k => { if (busy || state !== 'menu') return; snd.initAudio(); snd.click(); opt.car = (opt.car + k + CARS.length) % CARS.length; save(); menuUI(); showHero(); };
 $('ant').onclick = () => swap(-1); $('prox').onclick = () => swap(1);
@@ -134,8 +135,8 @@ function start() {
   for (let i = 0; i < opt.rivals; i++) { const sp = CARS[others[i % others.length]], col = sp.colors.find(c => !used.has(c)) || sp.colors[2]; used.add(col); racers.push({ name: NAMES[i], spec: sp, color: col, car: makeCar(sp.id, col, world.q > 1) }); }
   racers.push({ me: true, name: opt.name, spec: CARS[opt.car], color: colorOf(opt.car), car: makeCar(CARS[opt.car].id, colorOf(opt.car)) });
   racers.forEach(r => { world.scene.add(r.car.group); r.roll = r.pitch = 0; });
-  race = new Race(world.track, racers, { laps: opt.laps, auto: opt.auto, help: opt.help, level: opt.level }, {
-    bump: crash, lap: n => { say(n === opt.laps ? 'Última volta!' : `Volta ${n}`); snd.shout(n === opt.laps ? 'final' : 'comeon', 0, true); }, finish: c => { if (c.me) ended(); } });
+  race = new Race(world.track, racers, { laps: voltas(), auto: opt.auto, help: opt.help, level: opt.level }, {
+    bump: crash, lap: n => { say(n === voltas() ? 'Última volta!' : `Volta ${n}`); snd.shout(n === voltas() ? 'final' : 'comeon', 0, true); }, finish: c => { if (c.me) ended(); } });
   snd.fade(1); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .4, true); snd.prepare(racers.map(r => r.spec)); place = race.cars.length; inp.keys = {}; cd = 4.2; camYaw = null; cam.clearViewOffset(); $('fim').hidden = $('pausa').hidden = true; $('luzes').dataset.n = 0; $('luzes').hidden = false; $('msg').className = ''; applyOpts(); hud(true); screen('race');
 }
 // batida: som, tremida e faíscas no ponto de contato
@@ -146,8 +147,8 @@ function say(t, c = '') { const m = $('msg'); m.textContent = t; m.className = '
 function ended() { const i = race.results().findIndex(r => r.c.me); say(i === 0 ? 'Campeão!' : 'Chegada!', 'big'); snd.win(i < 3); setTimeout(() => snd.shout(i === 0 ? 'youwin' : i < 3 ? 'awesome' : 'woohoo', 0, true), 500); if (i < 3) setTimeout(() => snd.shout(i ? 'yeah' : 'woohoo', 0, true), 2600); endT = 3.4; if (i < 3 && !calm) confetti(); document.body.classList.add('fimv'); }
 const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0').replace('.', ',')}`;
 function results() {
-  const r = race.results(), i = r.findIndex(x => x.c.me), key = TRACKS[opt.track].id + opt.laps + opt.level, t = r[i].t, rec = !opt.best[key] || t < opt.best[key]; if (rec) { opt.best[key] = t; save(); }
-  $('fim-t').textContent = i === 0 ? 'Você venceu!' : i < 3 ? `Pódio! ${i + 1}º lugar` : `${i + 1}º lugar`; $('fim-s').textContent = `${TRACKS[opt.track].name}, ${opt.laps} ${opt.laps > 1 ? 'voltas' : 'volta'}. ${rec ? 'Novo recorde' : 'Recorde'}: ${fmt(opt.best[key])}`;
+  const r = race.results(), i = r.findIndex(x => x.c.me), key = TRACKS[opt.track].id + voltas() + opt.level, t = r[i].t, rec = !opt.best[key] || t < opt.best[key]; if (rec) { opt.best[key] = t; save(); }
+  $('fim-t').textContent = i === 0 ? 'Você venceu!' : i < 3 ? `Pódio! ${i + 1}º lugar` : `${i + 1}º lugar`; $('fim-s').textContent = `${TRACKS[opt.track].name}, ${voltas()} ${voltas() > 1 ? 'voltas' : 'volta'}. ${rec ? 'Novo recorde' : 'Recorde'}: ${fmt(opt.best[key])}`;
   const ol = $('rank'); ol.replaceChildren(...r.map((x, j) => { const li = document.createElement('li'); if (x.c.me) li.className = 'eu'; for (const [c, v] of [['pos', `${j + 1}º`], ['cor', ''], ['nm', x.c.name], ['cr', x.c.spec.name], ['tp', j ? '+' + (x.t - r[0].t).toFixed(1).replace('.', ',') + ' s' : fmt(x.t)]]) { const s = document.createElement('span'); s.className = c; s.textContent = v; if (c === 'cor') s.style.background = x.c.color; li.append(s); } return li; }));
   $('fim').hidden = false; screen('fim'); snd.fade(.35); snd.musicVol(.25);
 }
@@ -188,7 +189,7 @@ function drawMapBase() { if (!world) return; const t = world.track, S = Math.rou
 function drawMap() { if (!base || !opt.map) return; const r = base.r; mx.setTransform(1, 0, 0, 1, 0, 0); mx.clearRect(0, 0, mc.width, mc.height); mx.drawImage(base, 0, 0); mx.scale(r, r);
   for (const c of race.cars) { const g = c.car.group.position, [x, y] = mp(g.x, g.z); if (c.me) { const h = c.car.group.rotation.y; mx.save(); mx.translate(x, y); mx.rotate(-h); mx.fillStyle = '#ffd21a'; mx.strokeStyle = '#16130f'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, -10); mx.lineTo(7, 7); mx.lineTo(0, 3.5); mx.lineTo(-7, 7); mx.closePath(); mx.fill(); mx.stroke(); mx.restore(); } else { mx.fillStyle = c.color; mx.strokeStyle = '#16130f'; mx.lineWidth = 1.5; mx.beginPath(); mx.arc(x, y, 4.2, 0, 7); mx.fill(); mx.stroke(); } } }
 let last = {}; const set = (id, v) => { if (last[id] !== v) { last[id] = v; $(id).textContent = v; } };
-function hud(force) { if (force) last = {}; const me = race.me, r = race.rank(), p = r.indexOf(me) + 1, v = Math.round(me.v * KMH); if (race.go && me.end === null && p < place) { snd.passed(); snd.shout(...(p === 1 ? [['woohoo', 'awesome'], 12] : [['yeah', 'awesome', 'woohoo', 'gotthis'], 6])); } else if (race.go && me.end === null && p > place && race.t > 3) snd.shout(['faaah', 'omg'], 4); place = p; set('h-pos', p + 'º'); set('h-de', 'de ' + race.cars.length); set('h-volta', `${clamp(Math.floor(me.s / race.L) + 1, 1, opt.laps)}/${opt.laps}`); set('h-tempo', fmt(me.end ?? race.t).slice(0, -1)); set('h-vel', v); $('arco').style.strokeDashoffset = 188.5 * (1 - clamp(me.v / (race.lv.v * 1.06), 0, 1)); drawMap(); }
+function hud(force) { if (force) last = {}; const me = race.me, r = race.rank(), p = r.indexOf(me) + 1, v = Math.round(me.v * KMH); if (race.go && me.end === null && p < place) { snd.passed(); snd.shout(...(p === 1 ? [['woohoo', 'awesome'], 12] : [['yeah', 'awesome', 'woohoo', 'gotthis'], 6])); } else if (race.go && me.end === null && p > place && race.t > 3) snd.shout(['faaah', 'omg'], 4); place = p; set('h-pos', p + 'º'); set('h-de', 'de ' + race.cars.length); set('h-volta', `${clamp(Math.floor(me.s / race.L) + 1, 1, voltas())}/${voltas()}`); set('h-tempo', fmt(me.end ?? race.t).slice(0, -1)); set('h-vel', v); $('arco').style.strokeDashoffset = 188.5 * (1 - clamp(me.v / (race.lv.v * 1.06), 0, 1)); drawMap(); }
 
 // ---------- confete ----------
 function confetti() { const c = $('confete'), x = c.getContext('2d'); c.width = vw; c.height = vh; c.hidden = false; const C = ['#e10f1f', '#ffd21a', '#ffffff', '#1f8fff', '#31b55a'], b = Array.from({ length: 130 }, (_, i) => ({ x: Math.random() * vw, y: -Math.random() * vh, v: 110 + Math.random() * 160, w: 6 + Math.random() * 7, r: Math.random() * 6, k: C[i % 5] })), t0 = performance.now(); let l = t0; const f = t => { const d = Math.min(.05, (t - l) / 1000); l = t; x.clearRect(0, 0, vw, vh); for (const q of b) { q.y += q.v * d; q.r += d * 5; x.save(); x.translate(q.x + Math.sin(q.r) * 14, q.y); x.rotate(q.r); x.fillStyle = q.k; x.fillRect(-q.w / 2, -q.w / 3, q.w, q.w * .6 * Math.abs(Math.cos(q.r * 1.4)) + 1); x.restore(); } if (t - t0 < 7000) requestAnimationFrame(f); else c.hidden = true; }; requestAnimationFrame(f); }

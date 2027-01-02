@@ -2,9 +2,9 @@
 
 Jogo de corrida 3D que roda no navegador do celular, feito para crianças pequenas: duas setas grandes, aceleração automática e câmera sempre atrás do carro.
 
-- 4 pistas: Ilha do Sol, Serra Dourada, Cidade Neon e Poços de Caldas (ruas de verdade)
+- 5 pistas: Ilha do Sol, Serra Dourada, Cidade Neon, Poços de Caldas (ruas de verdade) e Rio de Janeiro (versão reduzida: Cantagalo, Copacabana, Túnel Novo, Rio Sul e Praça General Tibúrcio, ida e volta)
 - 8 carros: Falcão, Joaninha, Pimenta, Trilha, Touro, Raio, Trovão e Gigante (5 cores cada)
-- Largada sempre em último, 3 voltas por padrão, mapa, velocímetro e classificação final
+- Largada sempre em último, 3 voltas por padrão (uma no Rio, que é longo), mapa, velocímetro e classificação final
 - Música original por pista, gritos em inglês gravados por pessoas ("Oh my god!", "Faaah!", "Woohoo!", "Let's go!") e outdoors da Casa Lúdica Moema
 - Navegação livre (em Opções): andar ou voar pela pista e olhar para qualquer lado; no teclado, WASD, setas, Q e E
 - Opções: aceleração automática, ajuda na direção, dificuldade, voltas, adversários, câmera, mapa, som, música, gritos, qualidade e nome do piloto
@@ -23,6 +23,8 @@ Para publicar no GitHub Pages: Settings > Pages > Deploy from a branch > `main` 
 | `js/tracks.js` | traçado das pistas |
 | `js/world.js` | céu, luz, relevo, asfalto, árvores, prédios |
 | `js/pocos.js` | mapa de Poços de Caldas, gerado por `tools/pocos.py` |
+| `js/rio.js` | traçado do Rio de Janeiro, em versão reduzida |
+| `js/rio-mundo.js` | cenário do Rio: Copacabana, túnel, Rio Sul, Urca, Cristo |
 | `js/pocos-mundo.js` | cenário de Poços: prédios, Basílica, ruas, serras |
 | `js/textures.js` | texturas geradas |
 | `js/race.js` | física, adversários, posições |

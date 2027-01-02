@@ -3,13 +3,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
 import * as T from './textures.js';
 import { makeTrack } from './tracks.js';
-import { buildPocos, dem, splat } from './pocos-mundo.js';
+import { buildPocos, dem as demP, splat as splatP } from './pocos-mundo.js';
+import { buildRio, dem as demR, splat as splatR } from './rio-mundo.js';
+import { pista } from './rio.js';
 const { rng, noise, fbm } = T, lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 
 const THEME = {
   praia: { sun: [-.55, .62, .5], sunC: 0xfff1dc, sunI: 4.3, env: .72, exp: .86, fog: [.50, .69, .90], dens: .0007, zen: [.045, .17, .58], hor: [.42, .68, .96], cloud: [.56, 1.12], cc: [1.25, 1.24, 1.22], cs: [.56, .63, .74], gnd: [.34, .36, .30], night: 0 },
   serra: { sun: [.72, .25, .42], sunC: 0xffb56e, sunI: 4.4, env: .85, exp: .86, fog: [.80, .56, .40], dens: .00125, zen: [.14, .22, .48], hor: [1.12, .66, .36], cloud: [.5, 1.2], cc: [1.7, .92, .58], cs: [.42, .32, .42], gnd: [.20, .19, .13], night: 0 },
   pocos: { sun: [-.62, .58, -.34], sunC: 0xfff0d8, sunI: 4.3, env: 1, exp: .86, fog: [.56, .68, .82], dens: .00022, zen: [.030, .135, .50], hor: [.40, .62, .90], cloud: [.53, 1.16], cc: [1.3, 1.28, 1.24], cs: [.55, .61, .71], gnd: [.36, .36, .33], night: 0 },
+  rio: { sun: [.66, .62, .22], sunC: 0xfff2dc, sunI: 4.4, env: .85, exp: .86, fog: [.55, .71, .88], dens: .00033, zen: [.035, .16, .56], hor: [.42, .67, .95], cloud: [.57, 1.12], cc: [1.28, 1.26, 1.23], cs: [.56, .63, .74], gnd: [.34, .40, .42], night: 0 },
   cidade: { sun: [.35, .6, -.5], sunC: 0xa9bfff, sunI: 1.5, env: 2.1, exp: 1.2, fog: [.060, .050, .105], dens: .0026, zen: [.010, .018, .060], hor: [.24, .125, .22], cloud: [.5, .8], cc: [.10, .075, .12], cs: [.03, .027, .05], gnd: [.035, .03, .045], night: 1 },
 };
 const SKYF = `varying vec3 vP;uniform vec3 sun,zen,hor,cc,cs,gnd,sc;uniform vec2 cloud;uniform float night;
@@ -106,7 +109,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*pow(ma
 }
 
 export async function buildWorld(renderer, def, q, progress = () => {}) {
-  const th = THEME[def.id], real = def.id === 'pocos', tk = makeTrack(def, real && dem), G = new THREE.Scene(), R = rng(99), hw = tk.hw, own = [], city = def.id === 'cidade', beach = def.id === 'praia';
+  const th = THEME[def.id], rio = def.id === 'rio', real = rio || def.id === 'pocos', dem = rio ? demR : demP, splat = rio ? splatR : splatP, tk = makeTrack(def, rio ? pista : real && dem), G = new THREE.Scene(), R = rng(99), hw = tk.hw, own = [], city = def.id === 'cidade', beach = def.id === 'praia';
   const track = o => (own.push(o), o), step = async p => { progress(p); await new Promise(r => setTimeout(r)); };
   await step(.1);
   const sky = makeSky(renderer, th, q > 1 ? 1024 : q ? 768 : 512);
@@ -117,6 +120,7 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   const grass = await T.load(new URL('../tex/grass.jpg', import.meta.url).href), ph = (f, o) => T.load(new URL('../tex/' + f, import.meta.url).href, o);
   const [asf, asfN, B, casca] = await Promise.all([ph('asfalto.jpg'), ph('asfalto-n.jpg', { srgb: false }), city || real ? T.ground('calcada') : ph(beach ? 'areia.jpg' : 'terra.jpg'), ph(beach ? 'palmeira.jpg' : 'casca.jpg')]);
 
+  const areia = rio && await ph('areia.jpg');
   // ---------- relevo ----------
   const wild = (x, z, d) => {
     if (real) return dem(x, z);
@@ -124,8 +128,8 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
     if (beach) { const n = fbm(x / 55, z / 55, 3) - .45; if (tk.inside(x, z)) return 3 + n * 7 + ss(25, 90, d) * 3; const e = 62 + n * 60; return lerp(3.1 + n * 2, -7, ss(e * .25, e * 1.35, d)); }
     const n = fbm(x / 130 + 5, z / 130 + 9, 5); return 8 + (n - .3) * 46 + ss(40, 320, d) * (38 + 46 * n) - (tk.inside(x, z) ? 8 : 0);
   };
-  const height = (x, z, nr = tk.near(x, z)) => real ? lerp(nr.y - .03, dem(x, z), ss(20, 58, nr.d)) : lerp(nr.y - .07, wild(x, z, nr.d), ss(hw + 11, hw + (beach ? 45 : 75), nr.d)) + (nr.d > hw + 12 && !city ? (noise(x / 7, z / 7) - .5) * .5 : 0);
-  const [x0, x1, z0, z1] = tk.box, pad = real ? 400 : city ? 260 : beach ? 170 : 420, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = Math.max(x1 - x0, z1 - z0) + pad * 2, n = city ? 90 : 170;
+  const height = (x, z, nr = tk.near(x, z)) => real ? lerp(nr.y - .03, dem(x, z), rio ? ss(20, 44, nr.d) : ss(20, 58, nr.d)) : lerp(nr.y - .07, wild(x, z, nr.d), ss(hw + 11, hw + (beach ? 45 : 75), nr.d)) + (nr.d > hw + 12 && !city ? (noise(x / 7, z / 7) - .5) * .5 : 0);
+  const [x0, x1, z0, z1] = tk.box, pad = real ? 400 : city ? 260 : beach ? 170 : 420, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = Math.max(x1 - x0, z1 - z0) + pad * 2, n = city ? 90 : rio ? 230 : 170;
   const tg = new THREE.PlaneGeometry(W, W, n, n); tg.rotateX(-Math.PI / 2); tg.translate(cx, 0, cz);
   const tp = tg.attributes.position, tu = tg.attributes.uv, col = new Float32Array(tp.count * 3), mixB = new Float32Array(tp.count), TS = 7;
   const tint = (x, z, y, d) => { const n = fbm(x / 40, z / 40, 3); return beach ? [.95 + n * .25, 1.02 + n * .12, .8 + n * .15] : [1.02 + n * .5, 1.0 + n * .22, .78 + n * .1]; };
@@ -141,8 +145,8 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float mixB;varying float vMix;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMix=mixB;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB;varying float vMix;').replace('#include <map_fragment>', `vec3 g1=texture2D(map,vMapUv).rgb,g2=texture2D(map,vMapUv.yx*.23+.37).rgb;vec3 b1=texture2D(mapB,vMapUv*1.3).rgb,b2=texture2D(mapB,vMapUv.yx*.31).rgb;
       diffuseColor.rgb*=mix(mix(g1,g2,.45)*${beach ? '1.5' : '1.35'},mix(b1,b2,.4)*${city ? '.5' : beach ? '.95' : '.75'},vMix);`); };
-  if (real) { const sp = splat(cx - W / 2, cz - W / 2, W); own.push(sp); gm.onBeforeCompile = s => { s.uniforms.mapB = { value: B }; s.uniforms.sp = { value: sp }; s.uniforms.so = { value: new THREE.Vector3(cx - W / 2, cz - W / 2, W) };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB,sp;uniform vec3 so;').replace('#include <map_fragment>', `vec4 sc=texture2D(sp,(vMapUv*${TS}.-so.xy)/so.z);vec3 g1=texture2D(map,vMapUv).rgb,g2=texture2D(map,vMapUv.yx*.23+.37).rgb;vec3 b1=texture2D(mapB,vMapUv*1.3).rgb;diffuseColor.rgb=mix(b1*(.3+sc.g*2.1),mix(g1,g2,.45)*vec3(1.25,1.3,1.05),sc.r);`); }; }
+  if (real) { const sp = splat(cx - W / 2, cz - W / 2, W); own.push(sp); gm.onBeforeCompile = s => { s.uniforms.mapB = { value: B }; s.uniforms.sp = { value: sp }; if (rio) s.uniforms.areia = { value: areia }; s.uniforms.so = { value: new THREE.Vector3(cx - W / 2, cz - W / 2, W) };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB,sp' + (rio ? ',areia' : '') + ';uniform vec3 so;').replace('#include <map_fragment>', `vec4 sc=texture2D(sp,(vMapUv*${TS}.-so.xy)/so.z);vec3 g1=texture2D(map,vMapUv).rgb,g2=texture2D(map,vMapUv.yx*.23+.37).rgb;vec3 b1=texture2D(mapB,vMapUv*1.3).rgb;${rio ? 'vec3 a1=texture2D(areia,vMapUv*1.2).rgb,a2=texture2D(areia,vMapUv.yx*.21).rgb,rk=b1*.35+a2*vec3(.28,.3,.33);diffuseColor.rgb=mix(mix(mix(b1*(.3+sc.g*2.1),mix(g1,g2,.45)*vec3(.42,.5,.44),sc.r),mix(a1,a2,.4)*vec3(1.3,1.27,1.2),sc.b),rk,sc.a);' : 'diffuseColor.rgb=mix(b1*(.3+sc.g*2.1),mix(g1,g2,.45)*vec3(1.25,1.3,1.05),sc.r);'}`); }; }
   const terrain = new THREE.Mesh(track(tg), track(gm)); terrain.receiveShadow = true; G.add(terrain);
   await step(.45);
 
@@ -183,7 +187,7 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   const obj = new THREE.Object3D(), mat4 = (x, y, z, s = 1, ry = 0, sy = s) => { obj.position.set(x, y, z); obj.rotation.set(0, ry, 0); obj.scale.set(s, sy, s); obj.updateMatrix(); return obj.matrix.clone(); };
   // ---------- outdoors da Casa Lúdica Moema ----------
   const cl = (await Promise.all([0, 1, 2, 3, 4].map(i => ph(`outdoor${i}.webp`)))).map(m => track(new THREE.MeshStandardMaterial({ map: m, roughness: .55, emissive: 0xffffff, emissiveMap: m, emissiveIntensity: city ? .62 : .06, envMapIntensity: .5 }))), outs = []; let arch = 0;
-  let cull = null, dentro = null; if (real) { const r = await buildPocos({ G, tk, q, ph, add, M, own, track, place, inst, mat4, surf: height, cl, wd, hw, treeGeo, leafMat, step, ribbon, prop, asf, grama: grass, cx, cz, W, local: (x, z) => Math.abs(x - cx) < W / 2 - 40 && Math.abs(z - cz) < W / 2 - 40 }); outs.push(...r.outs); cull = r.cull; dentro = r.dentro; }
+  let cull = null, dentro = null; if (real) { const r = await (rio ? buildRio : buildPocos)({ G, tk, q, ph, add, M, own, track, place, inst, mat4, surf: height, cl, wd, hw, treeGeo, leafMat, step, ribbon, prop, asf, grama: grass, cx, cz, W, local: (x, z) => Math.abs(x - cx) < W / 2 - 40 && Math.abs(z - cz) < W / 2 - 40 }); outs.push(...r.outs); cull = r.cull; dentro = r.dentro; }
   { const bw = city ? 10 : 12, bh = bw / 2, st = M({ color: 0x3a3f46, metalness: .6, roughness: .45 }), face = track(new THREE.PlaneGeometry(bw, bh)), n = Math.max(4, Math.round((tk.L - 200) / 170)), v = new THREE.Vector3();
     for (let i = 0; i < n && !real; i++) { const s0 = 115 + (tk.L - 215) * i / (n - 1); let ok = null;
       for (let t = 0; t < 17 && !ok; t++) for (const flip of [1, -1]) { const s = s0 + Math.ceil(t / 2) * 9 * (t % 2 ? 1 : -1), p = tk.at(s); if (s < 85 || s > tk.L - 85) continue; const k = tk.at(s + 12).k, sd = (Math.abs(k) > .003 ? (k > 0 ? -1 : 1) : i % 2 ? 1 : -1) * flip, d = sd * (wd + bw / 2 + 1), x = p.x - Math.cos(p.h) * d, z = p.z + Math.sin(p.h) * d; // do lado de fora da curva, de frente para quem vem
@@ -244,7 +248,7 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   // montanhas / horizonte ao longe
   if (!city && !real) { const A = 140, rows = 9, pos = [], idx = [], cl = [], Ri = beach ? 1150 : 640, Ro = beach ? 1700 : 1500, amp = beach ? 130 : 185; for (let j = 0; j <= rows; j++) for (let i = 0; i <= A; i++) { const a = i / A * 6.2832, r = lerp(Ri, Ro, j / rows), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, t = j / rows, rg = 1 - Math.abs(fbm(Math.cos(a) * 3.2 + 9, Math.sin(a) * 3.2 + t * 1.6 + 9, 5) * 2 - 1), m = beach ? ss(.45, .6, noise(Math.cos(a) * 1.7 + 7, Math.sin(a) * 1.7 + 3)) : 1, y = (beach ? -4 : 20) + Math.sin(Math.min(1, t * 1.25) * Math.PI * .5) * amp * (.25 + rg * .85) * m; pos.push(x, y, z); const s = ss(.5, 1, rg) * t; beach ? cl.push(.13 + s * .1, .22 + s * .05, .12) : cl.push(.12 + s * .16, .15 + s * .07, .075 + s * .05); if (i < A && j < rows) { const p = j * (A + 1) + i; idx.push(p, p + 1, p + A + 1, p + 1, p + A + 2, p + A + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals(); add(g, M({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), { recv: 0 }); }
   let wn = null;
-  if (beach) { wn = (await T.load(new URL('../tex/water.jpg', import.meta.url).href, { srgb: false })).clone(); wn.needsUpdate = true; wn.repeat.set(150, 150); own.push(wn); const sea = add(new THREE.PlaneGeometry(4200, 4200, 1, 1).rotateX(-Math.PI / 2), M({ color: 0x0a5a70, roughness: .12, metalness: .1, normalMap: wn, normalScale: new THREE.Vector2(.55, .55), transparent: true, opacity: .93 })); sea.position.set(cx, 0, cz); }
+  if (beach || rio) { wn = (await T.load(new URL('../tex/water.jpg', import.meta.url).href, { srgb: false })).clone(); wn.needsUpdate = true; wn.repeat.set(150, 150); own.push(wn); const sea = add(new THREE.PlaneGeometry(4200, 4200, 1, 1).rotateX(-Math.PI / 2), M({ color: 0x0a5a70, roughness: .12, metalness: .1, normalMap: wn, normalScale: new THREE.Vector2(.55, .55), transparent: true, opacity: .93 })); sea.position.set(cx, 0, cz); }
   let spot = null; if (city) G.add(new THREE.HemisphereLight(0x8fa4e8, 0x4a3a44, .9));
   if (city && q > 0) { spot = new THREE.SpotLight(0xf3f6ff, 260, 60, .5, .7, 1.6); G.add(spot, spot.target); }
   await step(.95);
