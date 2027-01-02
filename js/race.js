@@ -52,7 +52,7 @@ export class Race {
         c.a += (c.yaw - k * dsdt * (1 - base)) * dt; if (Math.abs(st) < .1) c.a -= c.a * Math.min(1, dt * (help === 'pouca' ? 2.6 : .7)); c.yaw += k * c.v * base; }
       c.a = clamp(c.a, -.75, .75);
       c.s += dsdt * dt; c.d += (c.v * Math.sin(c.a) + c.kick) * dt; c.kick *= Math.exp(-4.5 * dt); c.wv += (-70 * c.wob - 8 * c.wv) * dt; c.wob = clamp(c.wob + c.wv * dt, -.4, .4); c.dirt = off > 0 ? Math.min(1, u * 1.6) : 0; c.slip = Math.max(0, Math.abs(c.yaw) * c.v / 42 - .72);
-      const W = tk.wall - na; if (Math.abs(c.d) > W) { const s = Math.sign(c.d), into = Math.max(0, c.a * s); c.d = W * s; if (c.kick * s > 0) c.kick *= -.35; if (into > .02) { if (c.me && c.hit <= 0) this.on.bump(.25 + into * u, c, null); c.v *= 1 - Math.min(.35, into * .8); c.a = -s * Math.min(.14, into * .4); c.hit = .35; } }
+      const W = tk.muro(c.s, c.d); if (Math.abs(c.d) > W) { const s = Math.sign(c.d), into = Math.max(0, c.a * s); c.d = W * s; if (c.kick * s > 0) c.kick *= -.35; if (into > .02) { if (c.me && c.hit <= 0) this.on.bump(.25 + into * u, c, null); c.v *= 1 - Math.min(.35, into * .8); c.a = -s * Math.min(.14, into * .4); c.hit = .35; } }
       c.hit -= dt;
     }
     // várias passagens para resolver engavetamentos
@@ -78,9 +78,9 @@ export class Race {
   }
   collide(a, b, first) {
     const h = this.overlap(a, b); if (!h) return false;
-    const { nx, ny } = h, ia = 1 / a.spec.mass, ib = 1 / b.spec.mass, I = ia + ib, W = this.tk.wall - this.tk.nar(a.s), push = h.o + .004;
+    const { nx, ny } = h, ia = 1 / a.spec.mass, ib = 1 / b.spec.mass, I = ia + ib, push = h.o + .004;
     a.s -= nx * push * ia / I / h.sc; b.s += nx * push * ib / I / h.sc; a.d -= ny * push * ia / I; b.d += ny * push * ib / I;
-    for (const [c, o] of [[a, b], [b, a]]) if (Math.abs(c.d) > W) { const e = c.d - Math.sign(c.d) * W; c.d -= e; o.d -= e; } // encostado na mureta: o outro cede
+    for (const [c, o] of [[a, b], [b, a]]) { const W = this.tk.muro(c.s, c.d); if (Math.abs(c.d) <= W) continue; const e = c.d - Math.sign(c.d) * W; c.d -= e; o.d -= e; } // encostado na mureta: o outro cede
     // impulso
     const vx = b.v * Math.cos(b.a) - a.v * Math.cos(a.a), vy = b.v * Math.sin(b.a) + b.kick - a.v * Math.sin(a.a) - a.kick, rel = vx * nx + vy * ny;
     if (rel < 0) {

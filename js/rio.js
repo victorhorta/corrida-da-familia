@@ -14,7 +14,8 @@ function retorno(a, b, P = [[30, 29, 26], [78, 29, 28], [78, -29, 28], [30, -29,
 }
 // começo e fim: rotatória no alto da Alfonso Lopes, descida pela Gastão Bahiana em mão dupla (mais estreita) e contorno na Lagoa até o Corte do Cantagalo
 export const RAMPA = 1.6; // quanto cada mão perde de meia largura na ladeira
-const SR = SEP - RAMPA, INI = [[-400, 386, 0, SR], [-400, 275, 28, SR], [-611, 275, 29, SR], [-611, 216.3, 29, SR]], TUDO = [...INI, ...EIXO.slice(1)];
+const SR = 5, // na ladeira não há canteiro: só a divisória entre as duas mãos
+   INI = [[-400, 386, 0, SR], [-400, 275, 28, SR], [-611, 275, 29, SR], [-611, 216.3, 29, SR]], TUDO = [...INI, ...EIXO.slice(1)];
 const V = [...TUDO].reverse(), n = TUDO.length;
 export const RIO = { sep: SEP, pts: [...lado(TUDO, SEP), ...retorno(TUDO[n - 2], TUDO[n - 1]), ...lado(V, SEP), ...retorno(TUDO[1], TUDO[0], [[20, 22, 19], [63, 22, 21], [63, -22, 21], [20, -22, 19]])], start: [-400 + SR, 350],
   nar: (x, z) => RAMPA * (x > -300 && z > 240 ? 0 : Math.min(1, Math.max(0, (x + 230) / -381 + (z > 240 ? 1 : 0)))) };

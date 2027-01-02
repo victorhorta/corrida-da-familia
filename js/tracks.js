@@ -54,7 +54,7 @@ export function makeTrack(def, dem) {
   const mod = s => ((s % L) + L) % L;
   // trechos mais estreitos: quanto falta na meia largura e posição lateral corrigida
   const NA = def.nar ? q.map(p => def.nar(p[0], p[1])) : null; if (NA) for (let k = 0; k < 6; k++) { const o = [...NA]; for (let i = 0; i < N; i++) NA[i] = (o[(i + N - 1) % N] + 2 * o[i] + o[(i + 1) % N]) / 4; }
-  const nar = s => { if (!NA) return 0; const f = mod(s) / ds, i = Math.floor(f) % N; return NA[i] + (NA[(i + 1) % N] - NA[i]) * (f - Math.floor(f)); }, lat = (d, n) => n ? Math.abs(d) <= def.hw ? d * (1 - n / def.hw) : d - Math.sign(d) * n : d;
+  const nar = s => { if (!NA) return 0; const f = mod(s) / ds, i = Math.floor(f) % N; return NA[i] + (NA[(i + 1) % N] - NA[i]) * (f - Math.floor(f)); }, lat = (d, n) => n ? Math.abs(d) <= def.hw ? d * (1 - n / def.hw) : d > 0 ? d - n : d + n * (1 + 1.1875 * Math.min(1, (-d - def.hw) / 2.5)) : d, muro = (s, d) => (def.wall || def.hw + 5) - nar(s) * (d < 0 ? 1.9 : 1); // à esquerda o canteiro some e sobra só a divisória
   const at = (s, out = {}) => { // posição na linha central
     const f = mod(s) / ds, i = Math.floor(f) % N, j = (i + 1) % N, t = f - Math.floor(f);
     out.x = X[i] + (X[j] - X[i]) * t; out.y = Y[i] + (Y[j] - Y[i]) * t; out.z = Z[i] + (Z[j] - Z[i]) * t;
@@ -64,5 +64,5 @@ export function makeTrack(def, dem) {
     for (let j = -2; j <= 2; j++) { const i = (k + j + N) % N, d = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (d < b) { b = d; k = i; } } return { d: Math.sqrt(b), i: k, y: Y[k] }; };
   const inside = (x, z) => { let c = false; for (let i = 0, j = N - 1; i < N; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) c = !c; return c; };
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < N; i++) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); z0 = Math.min(z0, Z[i]); z1 = Math.max(z1, Z[i]); }
-  return { def, N, L, ds, X, Y, Z, H, K, hw: def.hw, wall: def.wall || def.hw + 5, at, near, inside, mod, NA, nar, lat, box: [x0, x1, z0, z1] };
+  return { def, N, L, ds, X, Y, Z, H, K, hw: def.hw, wall: def.wall || def.hw + 5, at, near, inside, mod, NA, nar, lat, muro, box: [x0, x1, z0, z1] };
 }

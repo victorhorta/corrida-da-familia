@@ -41,10 +41,10 @@ function makeSky(r, th, size) {
 }
 
 // fita que acompanha a pista. prof: [[lateral, altura],...]; cada trecho gera faixas
-function ribbon(tk, prof, { vs = 1, us = null, from = 0, to = tk.N, world = 0, color } = {}) {
+function ribbon(tk, prof, { vs = 1, us = null, from = 0, to = tk.N, world = 0, color, cru = false } = {}) {
   const M = prof.length, pos = [], uv = [], idx = [], col = []; let c = 0;
   for (let q = from; q <= to; q++) {
-    const i = ((q % tk.N) + tk.N) % tk.N, h = tk.H[i], rx = -Math.cos(h), rz = Math.sin(h), na = tk.NA ? tk.NA[i] : 0;
+    const i = ((q % tk.N) + tk.N) % tk.N, h = tk.H[i], rx = -Math.cos(h), rz = Math.sin(h), na = tk.NA && !cru ? tk.NA[i] : 0;
     prof.forEach(([d, y], j) => { d = tk.lat(d, na); const X = tk.X[i] + rx * d, Z = tk.Z[i] + rz * d; pos.push(X, tk.Y[i] + y, Z); uv.push(world ? X / world : us ? us[j] : j / (M - 1), world ? Z / world : q * tk.ds / vs); if (color) col.push(...color(i, d)); });
     if (q < to) for (let j = 0; j < M - 1; j++) { const a = c * M + j, b = a + 1, e = a + M, f = e + 1; idx.push(a, b, e, b, f, e); }
     c++;
@@ -161,7 +161,7 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   const roadC = (i, d) => { const v = .88 + fbm(i / 9, d / 9 + 4, 3) * .26; return [v, v, v]; };
   seg((a, b) => add(ribbon(tk, [-1, -.5, 0, .5, 1].map(u => [u * hw, 0]), { vs: hw * 2, from: a, to: b, color: roadC }), road));
   const sh = ribbon(tk, [[-hw - 14, -.9], [-hw - 10.5, -.05], [-hw - 5, -.05], [-hw, -.012]], { world: TS, color: (i, d) => city ? [1, 1, 1] : tint(tk.X[i], tk.Z[i], 0, 0) }), sh2 = ribbon(tk, [[hw, -.012], [hw + 5, -.05], [hw + 10.5, -.05], [hw + 14, -.9]], { world: TS, color: (i, d) => city ? [1, 1, 1] : tint(tk.X[i], tk.Z[i], 0, 0) });
-  if (real) { for (const s of [-1, 1]) { const p = [[6.05, -.03], [13, -.05], [20, -.06]].map(([d, y]) => [d * s, y]); if (s < 0) p.reverse(); const g = ribbon(tk, p, { world: TS, color: () => [1, 1, 1] }); if (rio) { const v = g.attributes.position; for (let i = 0; i < v.count; i++) { const e = p[i % 3][0], nr = Math.abs(e) > 7 && tk.near(v.getX(i), v.getZ(i)); if (nr && nr.d < Math.abs(e) - .6 - tk.nar(nr.i * tk.ds)) v.setY(i, Math.min(v.getY(i), nr.y) - .7); } g.computeVertexNormals(); } add(g, gm); } }
+  if (real) { for (const s of [-1, 1]) { const p = [[6.05, -.03], [13, -.05], [20, -.06]].map(([d, y]) => [d * s, y]); if (s < 0) p.reverse(); const g = ribbon(tk, p, { world: TS, color: () => [1, 1, 1] }); if (rio) { const v = g.attributes.position; for (let i = 0; i < v.count; i++) { const e = p[i % 3][0], nr = Math.abs(e) > 7 && tk.near(v.getX(i), v.getZ(i)); if (nr && nr.d < Math.abs(tk.lat(e, tk.nar(nr.i * tk.ds))) - .6) v.setY(i, Math.min(v.getY(i), nr.y) - .7); } g.computeVertexNormals(); } add(g, gm); } }
   else for (const g of [sh, sh2]) { const c = g.attributes.position.count, m = new Float32Array(c), p = g.attributes.position; for (let i = 0; i < c; i++) { const j = i % 4, edge = g === sh ? j === 3 : j === 0; m[i] = city ? 1 : edge ? .85 : beach ? .25 + .5 * noise(p.getX(i) / 12, p.getZ(i) / 12) : .25 * noise(p.getX(i) / 9, p.getZ(i) / 9); } g.setAttribute('mixB', new THREE.BufferAttribute(m, 1)); add(g, gm); }
   // zebras nas curvas
   const cm = M({ map: T.curb(), roughness: .6 }); let run = null;
@@ -175,12 +175,12 @@ export async function buildWorld(renderer, def, q, progress = () => {}) {
   const place = (o, s, d, y = 0, ry = 0) => { const p = tk.at(s); d = tk.lat(d, tk.nar(s)); o.position.set(p.x - Math.cos(p.h) * d, p.y + y, p.z + Math.sin(p.h) * d); o.rotation.y = p.h + ry; return o; };
   // linha de largada, pórtico, arquibancada
   { const ck = M({ map: T.checker().clone(), roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 }); own.push(ck.map); ck.map.repeat.set(1, 1); const l = add(new THREE.PlaneGeometry((hw - tk.nar(0)) * 2 - 1, 2.2).rotateX(-Math.PI / 2), ck); place(l, 0, 0, .012);
-    const g = new THREE.Group(), st = M({ color: 0x2a2d33, metalness: .6, roughness: .4 }), px = wd + .9;
+    const g = new THREE.Group(), st = M({ color: 0x2a2d33, metalness: .6, roughness: .4 }), px = rio ? 12 : wd + .9;
     for (const s of [-1, 1]) for (const z of [-.5, .5]) { add(new THREE.CylinderGeometry(.13, .13, 7.4, 8).translate(s * px, 3.7, z), st, { cast: 1, to: g }); for (let k = 0; k < 5; k++) if (z > 0) add(new THREE.BoxGeometry(.06, .06, 1.6).rotateX(k % 2 ? .75 : -.75).translate(s * px, 1 + k * 1.3, 0), st, { to: g }); }
     add(new THREE.BoxGeometry(px * 2 + .6, 1.7, 1.1).translate(0, 6.9, 0), st, { cast: 1, to: g });
     const bd = track(new THREE.MeshStandardMaterial({ map: T.board('LARGADA', '#d40f1f', '#ffffff'), roughness: .5, emissive: 0xffffff, emissiveMap: T.board('LARGADA', '#d40f1f', '#ffffff'), emissiveIntensity: city ? .9 : .15 })), fl = M({ map: T.checker(), roughness: .5, emissive: city ? 0x444444 : 0 });
     for (const s of [-1, 1]) { add(new THREE.PlaneGeometry(7.2, 1.5).rotateY(s < 0 ? Math.PI : 0).translate(0, 6.9, s * .57), bd, { to: g }); for (const k of [-1, 1]) add(new THREE.PlaneGeometry(px - 3.6, 1.5).rotateY(s < 0 ? Math.PI : 0).translate(k * (px + 3.6) / 2, 6.9, s * .565), fl, { to: g }); }
-    place(g, 1.5, 0); prop.add(g);
+    place(g, 1.5, rio ? -5 / (1 - tk.nar(0) / hw) : 0); prop.add(g); // no Rio o pórtico cobre as duas mãos
     if (!real) { const cr = M({ map: T.crowd(), roughness: .9, side: THREE.DoubleSide, emissive: city ? 0x333333 : 0 }), cn = M({ color: 0x9a9da3, roughness: .8 }), rf = M({ color: beach ? 0xf2f2ee : 0xb01c28, roughness: .5, side: THREE.DoubleSide });
     for (const s of [-1, 1]) for (const at of s < 0 ? [-42, -8, 26] : [-25, 12]) { const b = new THREE.Group(); const t = new THREE.PlaneGeometry(26, 9.5); t.rotateX(-Math.PI / 2 + .62); t.translate(0, 4, -3.6); const u = t.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * 1.6); add(t, cr, { to: b }); add(new THREE.BoxGeometry(26.4, 1.3, .3).translate(0, .6, .4), cn, { cast: 1, to: b }); add(new THREE.BoxGeometry(26.4, 6.9, .3).translate(0, 3.2, -7.8), cn, { cast: 1, to: b }); add(new THREE.BoxGeometry(27, .15, 9).rotateX(-.1).translate(0, 9.6, -3.9), rf, { cast: 1, to: b }); for (const k of [-12.5, 0, 12.5]) add(new THREE.CylinderGeometry(.12, .12, 9.6, 6).translate(k, 4.8, -7.4), cn, { to: b }); place(b, at, s * (wd + 2.6), 0, s * Math.PI / 2); prop.add(b); } } }
   const inst = (geos, mats, list, { cast = [1, 0], cell = 130, colors } = {}) => { const by = {}; list.forEach((m, i) => { m.col = colors?.[i]; }); for (const m of list) { const k = Math.floor(m.elements[12] / cell) + '_' + Math.floor(m.elements[14] / cell); (by[k] ||= []).push(m); } for (const L of Object.values(by)) geos.forEach((g, j) => { const im = new THREE.InstancedMesh(g, mats[j], L.length); L.forEach((m, i) => { im.setMatrixAt(i, m); if (m.col && j === 0) im.setColorAt(i, m.col); }); im.computeBoundingSphere(); im.castShadow = !!cast[j]; im.receiveShadow = j > 0; G.add(im); own.push(im); }); };
