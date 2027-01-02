@@ -53,3 +53,13 @@ A volta tem 1,95 km e segue as ruas e mãos reais: Rio Grande do Sul (largada na
 - Logotipos do Itaú e do Banco do Brasil: Wikimedia Commons. Arcos do McDonald's: Simple Icons. As outras marcas são letreiros nas cores de cada uma. As marcas pertencem aos seus donos.
 - Aparência da Basílica e das ruas: modelada olhando fotos livres do Wikimedia Commons (Marciojpamaral, NayaraRN e acervo Panoramio). Nenhuma foto foi copiada para o jogo.
 - É estimativa: as fachadas fora do quarteirão do nº 1649, a altura de boa parte dos prédios e a largura dos lotes. Onde não há contorno nem endereço, os lotes foram preenchidos com construções inventadas.
+
+## Campeonato
+
+Botão **Campeonato** na tela inicial: cinco corridas (uma por pista) com os mesmos adversários. Escolha 1, 2 ou 3 voltas, o número de adversários e a dificuldade.
+
+- Pontos por corrida: 15, 12, 10, 8, 7, 6, 5, 4. No empate vale quem tem mais vitórias, depois a última corrida.
+- Depois de cada chegada: câmera aérea, resultado, pódio em 3D e classificação parcial. No fim, a tela do carro com o piloto.
+- O andamento fica salvo no aparelho: dá para sair e continuar depois.
+- Código: `js/copa.js` (regras), `js/piloto.js` (piloto e troféus), `js/podio.js` (cenas). Sons: `tools/musica3.py`.
+- Testes: `node test/copa.mjs`, `node test/copa.cjs menu ganha`, `node test/copa.cjs 5 perde`, `node test/cena.cjs`.

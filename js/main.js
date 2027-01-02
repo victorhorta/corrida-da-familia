@@ -5,16 +5,19 @@ import { TRACKS, makeTrack } from './tracks.js';
 import { buildWorld } from './world.js';
 import { Race, LEVEL, KMH } from './race.js';
 import { glow } from './textures.js';
+import { novaCopa, pontuar, tabela, acabou, PONTOS } from './copa.js';
+import { cenaPodio, cenaFinal } from './podio.js';
 import * as snd from './audio.js';
 
 const $ = i => document.getElementById(i), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
 const mobile = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 // ---------- opções ----------
-const DEF = { car: 0, color: {}, track: 0, laps: 3, rivals: 5, level: 'facil', auto: true, help: 'muita', cam: 'longe', quality: 'auto', sound: true, music: true, voice: true, map: true, name: 'Você', best: {} };
+const DEF = { car: 0, color: {}, track: 0, laps: 3, rivals: 5, level: 'facil', auto: true, help: 'muita', cam: 'longe', quality: 'auto', sound: true, music: true, voice: true, map: true, name: 'Você', best: {}, copa: null, copaDef: { laps: 2, rivals: 5, level: 'facil' } };
+let copa = null; // campeonato em andamento nesta sessão (null = corrida avulsa)
 let opt = { ...DEF }; try { opt = { ...DEF, ...JSON.parse(localStorage.getItem('corrida') || '{}') }; } catch {}
 opt.car = clamp(opt.car | 0, 0, CARS.length - 1); opt.track = clamp(opt.track | 0, 0, TRACKS.length - 1); if (!LEVEL[opt.level]) opt.level = 'facil';
-const voltas = () => Math.min(opt.laps, TRACKS[opt.track].max || 99); // pistas longas limitam as voltas
+const voltas = () => Math.min(copa?.laps ?? opt.laps, TRACKS[opt.track].max || 99), nivel = () => copa?.level ?? opt.level; // pistas longas limitam as voltas
 const save = () => { try { localStorage.setItem('corrida', JSON.stringify(opt)); } catch {} };
 const YN = [[true, 'Ligada'], [false, 'Desligada']];
 const OPTS = [
@@ -132,28 +135,96 @@ $('bt-full').onclick = () => { snd.initAudio(); full(true); };
 const NAMES = ['Bia', 'Léo', 'Duda', 'Caio', 'Nina', 'Tico', 'Lulu'];
 function start() {
   clearCars(); if (hero) { world.scene.remove(hero.group); hero.dispose(); hero = null; }
+  if (copa) { // mesmos pilotos do começo ao fim; a ordem do grid (e da força) varia um pouco a cada pista
+    const L = copa.pilotos.map((p, k) => ({ p, k })), rv = L.filter(x => !x.p.me).map(x => ({ ...x, o: x.k + Math.random() * 3.2 })).sort((a, b) => a.o - b.o);
+    for (const { p, k } of [...rv, ...L.filter(x => x.p.me)]) racers.push({ me: p.me, k, name: p.me ? opt.name : p.name, spec: CARS[p.car], color: p.color, car: makeCar(CARS[p.car].id, p.color, !!p.me || world.q > 1) });
+  } else {
   const others = CARS.map((c, i) => i).filter(i => i !== opt.car).sort(() => Math.random() - .5), used = new Set([colorOf(opt.car)]);
   for (let i = 0; i < opt.rivals; i++) { const sp = CARS[others[i % others.length]], col = sp.colors.find(c => !used.has(c)) || sp.colors[2]; used.add(col); racers.push({ name: NAMES[i], spec: sp, color: col, car: makeCar(sp.id, col, world.q > 1) }); }
   racers.push({ me: true, name: opt.name, spec: CARS[opt.car], color: colorOf(opt.car), car: makeCar(CARS[opt.car].id, colorOf(opt.car)) });
+  }
   racers.forEach(r => { world.scene.add(r.car.group); r.roll = r.pitch = 0; });
-  race = new Race(world.track, racers, { laps: voltas(), auto: opt.auto, help: opt.help, level: opt.level }, {
+  race = new Race(world.track, racers, { laps: voltas(), auto: opt.auto, help: opt.help, level: nivel() }, {
     bump: crash, lap: n => { say(n === voltas() ? 'Última volta!' : `Volta ${n}`); snd.shout(n === voltas() ? 'final' : 'comeon', 0, true); }, finish: c => { if (c.me) ended(); } });
-  snd.fade(1); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .4, true); snd.prepare(racers.map(r => r.spec)); place = race.cars.length; inp.keys = {}; cd = 4.2; camYaw = null; cam.clearViewOffset(); $('fim').hidden = $('pausa').hidden = true; $('luzes').dataset.n = 0; $('luzes').hidden = false; $('msg').className = ''; applyOpts(); hud(true); screen('race');
+  snd.fade(1); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .4, true); snd.prepare(racers.map(r => r.spec)); place = race.cars.length; inp.keys = {}; cd = 4.2; camYaw = null; cam.clearViewOffset(); $('fim').hidden = $('pausa').hidden = $('tabela').hidden = true; snd.calaTorcida(); ar.t = 0; ar.k = -1; $('luzes').dataset.n = 0; $('luzes').hidden = false; $('msg').className = ''; applyOpts(); hud(true); screen('race');
 }
 // batida: som, tremida e faíscas no ponto de contato
 function crash(v, a, b) { const g = a.car.group.position, m = race.me.car.group.position, mine = a.me || b?.me, k = mine ? 1 : 1 / (1 + g.distanceTo(m) / 7); if (k > .12) snd.crash(v * k, !b); if (mine) { shake = Math.max(shake, Math.min(.6, v * .8)); if (v > .4) snd.shout(['omg', 'faaah', 'noway'], 2.5); else if (v > .2) snd.shout(['faaah', 'omg', 'uhoh'], 5); } if (k < .2) return;
   const h = b ? b.car.group.position : null; for (let i = 0; i < 3 + v * 9; i++) { const d = dust[di = (di + 1) % dust.length]; d.l = .5 + Math.random() * .4; d.k = 2; d.s.visible = true; if (h) d.s.position.lerpVectors(g, h, .5); else { const r = world.track.at(a.s, P), s = Math.sign(a.d) * .95; d.s.position.set(g.x - Math.cos(r.h) * s, g.y, g.z + Math.sin(r.h) * s); } d.s.position.y += .45 + Math.random() * .3; const r = a.car.group.rotation.y, q = a.v * .75; d.v.set(Math.sin(r) * q + (Math.random() - .5) * 7, 1.5 + Math.random() * 3.5, Math.cos(r) * q + (Math.random() - .5) * 7); d.s.material.color.set(Math.random() < .5 ? 0xffd27a : 0xff8a2a).multiplyScalar(2.2); d.s.scale.setScalar(.1 + Math.random() * .12); } }
 let place = 0, shake = 0, camYaw = null, endT = 0;
 function say(t, c = '') { const m = $('msg'); m.textContent = t; m.className = ''; void m.offsetWidth; m.className = 'on ' + c; }
-function ended() { const i = race.results().findIndex(r => r.c.me); say(i === 0 ? 'Campeão!' : 'Chegada!', 'big'); snd.win(i < 3); setTimeout(() => snd.shout(i === 0 ? 'youwin' : i < 3 ? 'awesome' : 'woohoo', 0, true), 500); if (i < 3) setTimeout(() => snd.shout(i ? 'yeah' : 'woohoo', 0, true), 2600); endT = 3.4; if (i < 3 && !calm) confetti(); document.body.classList.add('fimv'); }
+function ended() { const i = race.results().findIndex(r => r.c.me); say(i === 0 ? 'Vitória!' : 'Chegada!', 'big'); snd.win(i < 3); snd.torcida(i < 3 ? .7 : .4); setTimeout(() => snd.shout(i === 0 ? 'youwin' : i < 3 ? 'awesome' : 'woohoo', 0, true), 500); if (i < 3) setTimeout(() => snd.shout(i ? 'yeah' : 'woohoo', 0, true), 2600); endT = 2.6; if (i < 3 && !calm) confetti(); document.body.classList.add('fimv'); }
 const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0').replace('.', ',')}`;
 function results() {
-  const r = race.results(), i = r.findIndex(x => x.c.me), key = TRACKS[opt.track].id + voltas() + opt.level, t = r[i].t, rec = !opt.best[key] || t < opt.best[key]; if (rec) { opt.best[key] = t; save(); }
+  const r = race.results(), i = r.findIndex(x => x.c.me), key = TRACKS[opt.track].id + voltas() + nivel(), t = r[i].t, rec = !opt.best[key] || t < opt.best[key]; if (rec) { opt.best[key] = t; save(); }
   $('fim-t').textContent = i === 0 ? 'Você venceu!' : i < 3 ? `Pódio! ${i + 1}º lugar` : `${i + 1}º lugar`; $('fim-s').textContent = `${TRACKS[opt.track].name}, ${voltas()} ${voltas() > 1 ? 'voltas' : 'volta'}. ${rec ? 'Novo recorde' : 'Recorde'}: ${fmt(opt.best[key])}`;
-  const ol = $('rank'); ol.replaceChildren(...r.map((x, j) => { const li = document.createElement('li'); if (x.c.me) li.className = 'eu'; for (const [c, v] of [['pos', `${j + 1}º`], ['cor', ''], ['nm', x.c.name], ['cr', x.c.spec.name], ['tp', j ? '+' + (x.t - r[0].t).toFixed(1).replace('.', ',') + ' s' : fmt(x.t)]]) { const s = document.createElement('span'); s.className = c; s.textContent = v; if (c === 'cor') s.style.background = x.c.color; li.append(s); } return li; }));
-  $('fim').hidden = false; screen('fim'); snd.fade(.35); snd.musicVol(.25);
+  if (copa && copa.i < copa.pistas.length) { pontuar(copa, r.map(x => x.c.k)); guarda(); }
+  $('fim-n').hidden = !!copa; $('fim-s1').hidden = !copa; const ol = $('rank'); ol.classList.toggle('cp', !!copa); ol.replaceChildren(...r.map((x, j) => { const li = document.createElement('li'); if (x.c.me) li.className = 'eu'; for (const [c, v] of [['pos', `${j + 1}º`], ['cor', ''], ['nm', x.c.name], ['cr', x.c.spec.name], ['tp', j ? '+' + (x.t - r[0].t).toFixed(1).replace('.', ',') + ' s' : fmt(x.t)], ...(copa ? [['gn', '+' + (PONTOS[j] || 0)]] : [])]) { const s = document.createElement('span'); s.className = c; s.textContent = v; if (c === 'cor') s.style.background = x.c.color; li.append(s); } return li; }));
+  $('fim').hidden = false; screen('fim'); snd.fade(.3); ol.querySelector('.eu')?.scrollIntoView({ block: 'nearest' });
 }
-const toMenu = async () => { snd.quiet(); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); document.body.classList.remove('fimv'); $('fim').hidden = $('pausa').hidden = true; clearCars(); screen('menu'); menuUI(); if (world.q !== Q() || world.id !== opt.track) await loadWorld(); else showHero(); };
+
+// ---------- câmera aérea depois da chegada ----------
+const ar = { t: 0, k: -1, h: 0, sobe: 0, p: new THREE.Vector3() };
+const tapado = (g, x, y, z) => { if (!world.dentro) return false; for (let i = 2; i <= 12; i++) { const u = i / 12, a = lerp(g.x, x, u), b = lerp(g.y + 1, y, u), c = lerp(g.z, z, u); if (world.dentro(a, c, b - world.alt(a, c))) return true; } return false; };
+function camAerea(me, dt) { // três tomadas que se revezam: helicóptero, grua parada na pista e vista do alto
+  ar.t += dt; const g = me.car.group.position, tk = world.track, T = 5.2, k = Math.floor(ar.t / T) % 3, u = ar.t % T / T, tall = vh > vw, corte = k !== ar.k; let dh = tk.at(me.s, PA).h - ar.h; while (dh > Math.PI) dh -= 6.2832; while (dh < -Math.PI) dh += 6.2832;
+  if (corte) { ar.k = k; ar.h += dh; ar.sobe = 0; if (k === 1) { const q = tk.at(me.s + Math.max(14, me.v) * T * .5, PA), W = (tk.hw - tk.nar(me.s)) * .7; ar.p.set(q.x - Math.cos(q.h) * W, q.y + 13, q.z + Math.sin(q.h) * W); } } else ar.h += dh * Math.min(1, dt * 1.6);
+  const a = ar.h + (k ? 0 : lerp(-.5, .5, u)), D = k === 2 ? 11 : 23, H = k === 2 ? 36 : 19; if (k === 1) v3.copy(ar.p); else v3.set(g.x - Math.sin(a) * D, g.y + H, g.z - Math.cos(a) * D);
+  let s = 0; while (s < 42 && tapado(g, lerp(v3.x, g.x, s / 60), v3.y + s, lerp(v3.z, g.z, s / 60))) s += 6; ar.sobe = corte ? s : lerp(ar.sobe, s, Math.min(1, dt * 3)); v3.set(lerp(v3.x, g.x, ar.sobe / 60), v3.y + ar.sobe, lerp(v3.z, g.z, ar.sobe / 60));
+  cam.up.set(0, 1, 0); cam.position.copy(v3); look.set(g.x + Math.sin(ar.h) * (k === 2 ? 5 : 3), g.y, g.z + Math.cos(ar.h) * (k === 2 ? 5 : 3)); cam.lookAt(look); cam.fov = (k === 1 ? 34 : 44) * (tall ? 1.3 : 1); cam.updateProjectionMatrix();
+}
+function aerea() { // começa sozinha depois da chegada; toque ou tempo levam aos resultados
+  const i = race.results().findIndex(r => r.c.me); screen('aerea'); aereaT = calm ? 5 : 9; legenda(`${i + 1}º lugar`, `${opt.name}, ${TRACKS[opt.track].name}`, i < 3 ? i + 1 : 0); botoes('Continuar'); snd.music('chegada', .34); snd.fade(.55); document.body.classList.remove('fimv');
+}
+let aereaT = 0, cena = null, plano = -1;
+const legenda = (t, s, l = 0) => { $('leg-t').textContent = t; $('leg-s').textContent = s; const e = $('leg'); e.dataset.l = l; e.className = ''; void e.offsetWidth; e.className = 'entra'; }, botoes = (a, b) => { $('cena-1').textContent = a; $('cena-2').hidden = !b; if (b) $('cena-2').textContent = b; };
+function abreCena(c, s) { cena?.dispose(); cena = c; plano = -1; renderer.toneMappingExposure = c.exp; cam.clearViewOffset(); snd.quiet(); snd.fade(1); cena.P.onBate = k => k === 'bravo' ? snd.pisao() : snd.pulo(); $('fim').hidden = $('tabela').hidden = true; screen(s); }
+function fechaCena() { if (!cena) return; cena.dispose(); cena = null; world.setExposure(renderer); }
+function frameCena(dt) {
+  cena.update(dt, cam, vw / vh); if (state === 'podio' && cena.plano !== plano) { plano = cena.plano; const c = cena.top[plano]; legenda(`${plano + 1}º lugar: ${c.name}`, `${c.spec.name}, +${PONTOS[plano]} pontos`, plano + 1); snd.trofeu(plano); if (!plano) { snd.torcida(.75); snd.shout(c.me ? 'youwin' : 'awesome', 0, true); } }
+}
+
+// ---------- campeonato ----------
+const guarda = () => { opt.copa = copa; save(); };
+const CD = [['laps', 'Voltas por corrida', 'No Rio de Janeiro é sempre uma: a ida e a volta completas.', [[1, '1'], [2, '2'], [3, '3']]], ['rivals', 'Adversários', '', [[3, '3'], [5, '5'], [7, '7']]], ['level', 'Dificuldade', '', [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']]]];
+function copaUI() {
+  const d = opt.copaDef, c = opt.copa; $('copa-p').textContent = `${TRACKS.length} corridas, uma em cada pista, com o ${CARS[opt.car].name}.`;
+  $('copa-l').innerHTML = CD.map(([k, t, h, v]) => `<div class="op" role="group" aria-label="${t}"><div><b>${t}</b>${h ? `<small>${h}</small>` : ''}</div><div class="seg">${v.map(([x, l], i) => `<button id="cp-${k}-${i}" data-k="${k}" data-i="${i}" aria-pressed="${d[k] === x}">${l}</button>`).join('')}</div></div>`).join('');
+  $('copa-pts').innerHTML = PONTOS.slice(0, d.rivals + 1).map((p, i) => `<li>${i + 1}º<br><b>${p}</b></li>`).join(''); $('copa-c').hidden = !c; $('copa-ok').textContent = c ? 'Começar outro' : 'Começar'; $('copa-ok').classList.toggle('forte', !c); $('copa-c').classList.toggle('forte', !!c); if (c) $('copa-c').textContent = acabou(c) ? 'Ver o resultado final' : `Continuar na corrida ${c.i + 1} de ${c.pistas.length}`;
+}
+$('bt-copa').onclick = () => { if (busy || state !== 'menu') return; snd.initAudio(); snd.setSound(opt.sound); snd.click(); copaUI(); $('copa').hidden = false; $('copa').querySelector('.rol').scrollTop = 0; snd.music('copa', .34); };
+$('copa-l').onclick = e => { const b = e.target.closest('button'); if (!b) return; snd.click(); opt.copaDef = { ...opt.copaDef, [b.dataset.k]: CD.find(c => c[0] === b.dataset.k)[3][b.dataset.i][0] }; save(); copaUI(); $(b.id)?.focus({ preventScroll: true }); };
+$('copa-x').onclick = () => { snd.click(); $('copa').hidden = true; snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); };
+async function correCopa() { // carrega a pista da vez e larga
+  $('copa').hidden = true; if (!cena) snd.click(); if (acabou(copa)) return mostraTabela(); opt.track = copa.pistas[copa.i]; save(); if (world.id !== opt.track || world.q !== Q()) { $('tabela').hidden = true; await loadWorld(); } start(); say(`Corrida ${copa.i + 1} de ${copa.pistas.length}`);
+}
+$('copa-ok').onclick = () => { if (busy) return; full(false); const d = opt.copaDef, cor = colorOf(opt.car), usa = [cor], rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), dist = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i])), L = CARS.map((c, i) => i).filter(i => i !== opt.car).sort(() => Math.random() - .5), P = [];
+  for (let i = 0; i < d.rivals; i++) { const c = CARS[L[i]], k = c.colors.map(x => [Math.min(...usa.map(y => dist(x, y))), x]).sort((a, b) => b[0] - a[0])[0][1]; usa.push(k); P.push({ name: NAMES[i], car: L[i], color: k }); } P.push({ me: true, name: opt.name, car: opt.car, color: cor });
+  copa = novaCopa(P, TRACKS.map((t, i) => i), d); guarda(); correCopa(); };
+$('copa-c').onclick = () => { if (busy || !opt.copa) return; full(false); copa = opt.copa; correCopa(); };
+const piloto = (p, n) => ({ name: p.me ? opt.name : p.name, spec: CARS[p.car], color: p.color, me: p.me, n });
+function podio() { // os três primeiros desta corrida
+  const t = [...copa.pilotos].sort((a, b) => a.lug.at(-1) - b.lug.at(-1)).slice(0, 3).map(p => piloto(p, copa.pilotos.indexOf(p) + 1)), c = cenaPodio(renderer, Q(), t, TRACKS[opt.track].name); c.top = t; $('confete').hidden = true; abreCena(c, 'podio'); botoes('Classificação'); snd.music('podio', .42, true);
+}
+function mostraTabela() { // parcial: primeiro os pontos de antes, depois soma e reordena
+  fechaCena(); snd.calaTorcida(); const fim = acabou(copa), antes = tabela({ pilotos: copa.pilotos.map(p => ({ ...p, lug: p.lug.slice(0, -1), o: p })) }, 'ant'), dep = tabela(copa), ol = $('tab'), prox = TRACKS[copa.pistas[copa.i]];
+  $('tab-t').textContent = fim ? 'Classificação final' : 'Classificação do campeonato'; $('tab-s').textContent = fim ? `${copa.i} corridas completas` : `Corrida ${copa.i} de ${copa.pistas.length}. Próxima: ${prox.name}`; $('tab-ok').textContent = fim ? 'Ver o final' : 'Próxima corrida'; $('tab-x').hidden = fim;
+  const li = p => { const e = document.createElement('li'); if (p.me) e.className = 'eu'; for (const [c, v] of [['pos', ''], ['sb', ''], ['cor', ''], ['nm', p.me ? opt.name : p.name], ['cr', CARS[p.car].name], ['gn', '+' + p.ganho], ['pt', '']]) { const s = document.createElement('span'); s.className = c; s.textContent = v; if (c === 'cor') s.style.background = p.color; e.append(s); } return e; }, E = new Map(antes.map(a => [a.o, li(a.o)]));
+  const pinta = (L, f) => L.forEach((p, j) => { const e = E.get(p); e.children[0].textContent = `${j + 1}º`; e.children[6].innerHTML = `${Math.round(p.ant + p.ganho * f)} <small>pts</small>`; }), ordA = antes.map(a => a.o); ol.replaceChildren(...E.values()); pinta(ordA, 0); $('fim').hidden = true; $('tabela').hidden = false; screen('tabela'); snd.quiet(); snd.music('copa', .36); ol.querySelector('.eu')?.scrollIntoView({ block: 'nearest' });
+  const t0 = performance.now(), id = mostraTabela.id = {}; let ult = -1; const passo = t => { if (mostraTabela.id !== id || state !== 'tabela') return; const f = calm ? 1 : clamp((t - t0 - 500) / 1100, 0, 1), n = Math.floor(f * 15); if (n !== ult && f > 0) { ult = n; snd.conta(n); } pinta(ordA, f); if (f < 1) return requestAnimationFrame(passo);
+    const y0 = new Map([...E].map(([p, e]) => [p, e.offsetTop])); ol.append(...dep.map(p => E.get(p))); pinta(dep, 1); let eu = 0; dep.forEach((p, j) => { const e = E.get(p), d = ordA.indexOf(p) - j, s = e.children[1]; if (copa.i > 1) { s.textContent = d > 0 ? '▲' + d : d < 0 ? '▼' + -d : '='; s.className = 'sb ' + (d > 0 ? 'up' : d < 0 ? 'dn' : ''); if (p.me) eu = d; } const dy = y0.get(p) - e.offsetTop; if (dy && !calm) e.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.3,.8,.3,1)' }); }); if (eu) snd.troca(eu > 0); ol.querySelector('.eu')?.scrollIntoView({ block: 'nearest' }); }; requestAnimationFrame(passo);
+}
+function grandeFinal() {
+  const L = tabela(copa), eu = copa.pilotos.find(p => p.me), pos = L.indexOf(eu) + 1, n = eu.lug.filter(x => x === 1).length; abreCena(cenaFinal(renderer, Q(), piloto(eu, 1), pos), 'final'); legenda(pos === 1 ? 'Campeão!' : `${pos}º no campeonato`, `${opt.name}: ${eu.pts} pontos${n ? `, ${n} ${n > 1 ? 'vitórias' : 'vitória'}` : ''}. ${pos === 1 ? 'A taça é sua!' : `Quem levou a taça: ${L[0].name}`}`, pos <= 3 ? pos : 0); botoes('Novo campeonato', 'Menu');
+  if (pos === 1) { snd.music('campeao', .42, true); snd.torcida(.85); snd.shout('youwin', 0, true); setTimeout(() => state === 'final' && snd.shout('woohoo', 0, true), 2600); } else { snd.music('derrota', .4, true); snd.triste(); setTimeout(() => state === 'final' && snd.shout(['uhoh', 'noway'], 0, true), 1500); } opt.copa = null; save();
+}
+$('cena-1').onclick = async () => { if (busy) return; snd.click(); if (state === 'aerea') results(); else if (state === 'podio') mostraTabela(); else if (state === 'final') { await toMenu(); $('bt-copa').click(); } };
+$('cena-2').onclick = () => { snd.click(); toMenu(); };
+$('f-podio').onclick = () => { snd.click(); podio(); };
+$('tab-ok').onclick = () => { if (busy) return; if (acabou(copa)) { snd.click(); grandeFinal(); } else correCopa(); };
+$('tab-x').onclick = () => { snd.click(); toMenu(); };
+
+const toMenu = async () => { fechaCena(); copa = null; snd.calaTorcida(); $('tabela').hidden = true; snd.fade(1); snd.quiet(); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); document.body.classList.remove('fimv'); $('fim').hidden = $('pausa').hidden = true; cam.clearViewOffset(); clearCars(); screen('menu'); menuUI(); if (world.q !== Q() || world.id !== opt.track) await loadWorld(); else showHero(); };
 const again = () => { document.body.classList.remove('fimv'); start(); };
 $('jogar').onclick = () => { if (busy) return; snd.initAudio(); snd.setSound(opt.sound); snd.click(); full(false); start(); };
 $('f-de-novo').onclick = () => { snd.click(); again(); }; $('f-menu').onclick = () => { snd.click(); toMenu(); };
@@ -177,9 +248,9 @@ zone.addEventListener('pointermove', e => { if (inp.ptr.has(e.pointerId)) { inp.
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, e => { inp.ptr.delete(e.pointerId); paint(); });
 for (const t of ['touchstart', 'touchmove', 'contextmenu']) zone.addEventListener(t, e => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('opcoes').hidden) $('fechar').click(); else if (state === 'livre') $('l-sair').click(); else if (state === 'race') pause(true); else if (state === 'pausa') pause(false); return; }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('opcoes').hidden) $('fechar').click(); else if (!$('copa').hidden) $('copa-x').click(); else if (state === 'livre') $('l-sair').click(); else if (state === 'race') pause(true); else if (state === 'pausa') pause(false); return; }
   if (state === 'livre' && LK[e.code]) { lv.k[LK[e.code]] = 1; e.preventDefault(); return; }
-  if (state === 'menu' && $('opcoes').hidden) { if (e.code === 'ArrowLeft') swap(-1); if (e.code === 'ArrowRight') swap(1); return; } if (state === 'race' && KEY[e.code]) { inp.keys[KEY[e.code]] = true; paint(); e.preventDefault(); } });
+  if (state === 'menu' && $('opcoes').hidden && $('copa').hidden) { if (e.code === 'ArrowLeft') swap(-1); if (e.code === 'ArrowRight') swap(1); return; } if (state === 'race' && KEY[e.code]) { inp.keys[KEY[e.code]] = true; paint(); e.preventDefault(); } });
 addEventListener('keyup', e => { if (LK[e.code]) lv.k[LK[e.code]] = 0; if (KEY[e.code]) { inp.keys[KEY[e.code]] = false; paint(); } });
 
 // ---------- HUD ----------
@@ -216,22 +287,25 @@ function frameRace(dt) {
   // câmera atrás do carro
   const me = race.me, g = me.car.group.position, h = world.track.at(me.s, P).h - me.a * .55, tall = vh > vw, u = me.v / race.lv.v, near = opt.cam === 'perto'; if (camYaw === null) camYaw = h; let dy = h - camYaw; while (dy > Math.PI) dy -= 6.2832; while (dy < -Math.PI) dy += 6.2832; camYaw += dy * Math.min(1, dt * 7);
   const over = me.end !== null, tt = over ? clamp((race.t - me.end) / 3, 0, 1) : 0, yaw = camYaw + tt * tt * 2.5, D = (near ? 5.4 : 7.1) + u * .9 + (me.spec.len - 4.4) * .7 + Math.max(0, me.spec.h - 1.9) * 2.2, H = (near ? 1.95 : 2.6) + Math.max(0, me.spec.h - 1.9) * 1.1 - tt * .9; shake = Math.max(0, shake - dt * 1.6); const sx = calm ? 0 : shake * .22;
+  if (state === 'aerea' || state === 'fim') camAerea(me, dt); else {
   cam.position.set(g.x - Math.sin(yaw) * D + (Math.random() - .5) * sx, g.y + H + (Math.random() - .5) * sx, g.z - Math.cos(yaw) * D); look.set(g.x + Math.sin(yaw) * 6 * (1 - tt), g.y + (tall ? .9 : .25) , g.z + Math.cos(yaw) * 6 * (1 - tt)); if (world.track.laco && !over) camLoop(me, D, H, tall); cam.lookAt(look);
   const hf = (tall ? 50 : 84) + u * (calm ? 0 : 9); cam.fov = clamp(2 * Math.atan(Math.tan(hf * Math.PI / 360) / cam.aspect) * 180 / Math.PI, 38, 78); cam.updateProjectionMatrix();
+  }
   if (world.spot) { const k = camYaw; world.spot.position.set(g.x + Math.sin(k) * 2.4, g.y + 1.1, g.z + Math.cos(k) * 2.4); world.spot.target.position.set(g.x + Math.sin(k) * 24, g.y - .6, g.z + Math.cos(k) * 24); const p = world.track.at(me.s, P).p; if (world.track.laco && p) { world.spot.position.copy(cam.position); world.spot.target.position.copy(look); } }
   const near2 = race.cars.filter(c => !c.me).map(c => { const q = c.car.group.position, dx = q.x - cam.position.x, dz = q.z - cam.position.z, dist = Math.hypot(dx, dz); return { id: c.spec.id, key: c.name, snd: c.spec.snd, u: c.v / race.lv.v, dist, pan: clamp((-dx * Math.cos(camYaw) + dz * Math.sin(camYaw)) / Math.max(4, dist), -1, 1), rel: (c.v - me.v) * Math.sign(c.s - me.s) }; }).sort((a, b) => a.dist - b.dist).slice(0, 2);
   snd.drive({ dt, id: me.spec.id, snd: me.spec.snd, u, gas: cd > 0 ? (Math.sin(time * 5) > .55 ? .8 : 0) : me.end !== null ? .4 : me.gas ? 1 : 0, free: cd > 0, dirt: me.dirt, skid: clamp(me.slip, 0, 1), rivals: near2 }); hud();
-  if (me.end !== null && state === 'race' && (endT -= dt) <= 0) results();
+  if (me.end !== null && state === 'race' && (endT -= dt) <= 0) aerea(); else if (state === 'aerea' && (aereaT -= dt) <= 0) results();
 }
 // resolução adaptativa para manter a fluidez
 let ft = 16, slow = 0; function adapt(dt) { ft = lerp(ft, dt * 1000, .05); if (opt.quality !== 'auto' || state !== 'race' && state !== 'livre') return; slow += dt; if (slow < 1.2) return; slow = 0; if (ft > 23 && dpr > .7) dpr = Math.max(.7, dpr * .86); else if (ft > 30 && renderer.shadowMap.enabled && dpr <= .7) { renderer.shadowMap.enabled = false; world.sun.castShadow = false; } else if (ft < 17.4 && dpr < dprMax) dpr = Math.min(dprMax, dpr * 1.06); else return; renderer.setPixelRatio(dpr); renderer.setSize(vw, vh, false); }
 function loop(now) {
   requestAnimationFrame(loop); if (!world || busy) { clock = now; return; } const dt = clock ? Math.min(.1, (now - clock) / 1000) : .016; clock = now; if (dt <= 0) return; if (state === 'pausa') return;
-  time += dt; if (state === 'livre') frameLivre(dt); else if (race) frameRace(dt); else if (hero) setCamMenu();
+  time += dt; if (cena) { frameCena(dt); renderer.render(cena.scene, cam); return; } if (state === 'tabela') return;
+  if (state === 'livre') frameLivre(dt); else if (race) frameRace(dt); else if (hero) setCamMenu();
   for (const d of dust) if (d.l > 0) { d.l -= dt * 1.5; d.s.position.addScaledVector(d.v, dt); if (d.k === 2) { d.v.y -= 12 * dt; d.s.material.opacity = 1; } else { d.s.scale.addScalar(dt * 3); d.s.material.opacity = Math.max(0, d.l) * .5; } if (d.l <= 0) d.s.visible = false; }
   world.update(time, state === 'livre' ? foco : (race ? race.me.car : hero).group.position); renderer.render(world.scene, cam); adapt(dt);
 }
-window.corrida = { cam, lv, get state() { return state; }, get race() { return race; }, get world() { return world; }, renderer, opt, snd };
+window.corrida = { cam, lv, get state() { return state; }, get race() { return race; }, get world() { return world; }, get copa() { return copa; }, get cena() { return cena; }, renderer, opt, snd };
 snd.setSound(opt.sound); snd.setMusic(opt.music); snd.setVoice(opt.voice); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); menuUI(); applyOpts();
 await Promise.race([document.fonts?.load?.('900 40px Saira') ?? 0, new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 await loadWorld(); screen('menu'); requestAnimationFrame(loop);

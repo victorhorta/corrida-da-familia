@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas>
+<script type=importmap>{"imports":{"three":"../lib/three.module.js"}}</script><script type=module>
+import*as THREE from'three';import{CARS}from'../js/cars.js';import{cenaPodio,cenaFinal}from'../js/podio.js';
+const r=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});r.toneMapping=THREE.ACESFilmicToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;const cam=new THREE.PerspectiveCamera(30,1,.2,200);let c;
+const C=(i,n,k,j=0)=>({spec:CARS[i],color:CARS[i].colors[j],name:n,n:k});
+window.abre=(k,o)=>{c?.dispose();c=k==='podio'?cenaPodio(r,2,(o.top||[[0,'Bia',7],[4,'Léo',3],[5,'Você',1]]).map(a=>C(...a)),'Cidade Neon'):cenaFinal(r,2,C(o.car||0,'Você',1,o.cor||0),o.pos)};
+window.foto=(t,z)=>{r.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;r.toneMappingExposure=c.exp;while(c.P.t<t-.001)c.update(Math.min(.033,t-c.P.t),cam,cam.aspect);if(z){c.P.enquadra(cam,cam.aspect,new THREE.Vector3(...z.slice(0,3)),z[3],z[3],z[4],.05)}r.render(c.scene,cam);return[r.info.render.calls,r.info.render.triangles]};window.pronto=1</script>

@@ -95,12 +95,14 @@ def neon():
         if c % 8 == 0: m.add('prato', B0, prato(), 1, -.3)
     return m, dict(bumbo=-14, caixa=-17, chim=-29, baixo=-16, arp=-28, teclas=-23, solo=-15.5, eco=-28, prato=-30)
 
-if __name__ == '__main__':
-    m, G = globals()[sys.argv[1]](); mix = np.zeros((2, m.n)); W = int(.05 * SR)
+def exporta(m, G, nome, arq):
+    mix = np.zeros((2, m.n)); W = int(.05 * SR)
     for b, x in m.t.items():
         e = (x[:, :m.n // W * W].reshape(2, -1, W) ** 2).mean((0, 2)); x = x * 10 ** (G[b] / 20) / np.sqrt(e[e > e.max() * .02].mean()); mix += x
         if b not in ('baixo', 'bumbo'): # ambiente curto e circular, para o laço não ter emenda
             n = int(.45 * SR); t = np.arange(n) / SR; g = .22 if b in ('solo', 'eco', 'apito') else .12
             for c in (0, 1): ir = fil(rs.randn(n), 5000) * np.exp(-t / .13); ir[:int(.012 * SR)] = 0; ir /= np.sqrt((ir ** 2).sum()); mix[c] += np.fft.irfft(np.fft.rfft(x[c]) * np.fft.rfft(ir, m.n), m.n) * g
     mix /= np.sqrt((mix ** 2).mean()); mix = np.tanh(mix * .3); mix *= .93 / np.abs(mix).max(); P = int(.25 * SR)
-    wf.write(sys.argv[2], SR, (np.concatenate([mix[:, -P:], mix, mix[:, :P]], 1).T * 32767).astype(np.int16)); print(sys.argv[1], 'laço', round(m.n / SR, 3), 's; rms', round(float(np.sqrt((mix ** 2).mean())), 3), 'emenda', round(float(np.abs(mix[:, 0] - mix[:, -1]).max()), 3), 'graves', {k: round(float(v), 2) for k, v in zip(('<120', '<400', '<2k', '>2k'), (lambda P, f: [P[(f >= a) & (f < b)].sum() / P.sum() for a, b in ((20, 120), (120, 400), (400, 2000), (2000, 20000))])(np.abs(np.fft.rfft(mix[0])) ** 2, np.fft.rfftfreq(m.n, 1 / SR)))})
+    wf.write(arq, SR, (np.concatenate([mix[:, -P:], mix, mix[:, :P]], 1).T * 32767).astype(np.int16)); print(nome, 'laço', round(m.n / SR, 3), 's; rms', round(float(np.sqrt((mix ** 2).mean())), 3), 'emenda', round(float(np.abs(mix[:, 0] - mix[:, -1]).max()), 3), 'graves', {k: round(float(v), 2) for k, v in zip(('<120', '<400', '<2k', '>2k'), (lambda P, f: [P[(f >= a) & (f < b)].sum() / P.sum() for a, b in ((20, 120), (120, 400), (400, 2000), (2000, 20000))])(np.abs(np.fft.rfft(mix[0])) ** 2, np.fft.rfftfreq(m.n, 1 / SR)))})
+
+if __name__ == '__main__': exporta(*globals()[sys.argv[1]](), *sys.argv[1:3])

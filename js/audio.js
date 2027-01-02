@@ -73,7 +73,7 @@ export function crash(v, wall) { // baque grave + lata amassando + ressonâncias
 }
 
 // ---------- música e gritos (arquivos de som/, gerados por tools/musica.py e musica2.py) ----------
-let mus, duck, voz, want = null, now = null, vol = .3, musOn = true, vozOn = true, vEnd = 0; const LEN = { praia: 128 * 60 / 138, serra: 128 * 60 / 126, rio: 60, neon: 128 * 60 / 144 };
+let mus, duck, voz, want = null, now = null, vol = .3, musOn = true, vozOn = true, vEnd = 0; const LEN = { praia: 128 * 60 / 138, serra: 128 * 60 / 126, rio: 60, neon: 128 * 60 / 144, copa: 32 * 60 / 116, chegada: 32 * 60 / 132, podio: 48 * 60 / 112, campeao: 64 * 60 / 150, derrota: 32 * 60 / 92 };
 const get = f => fetch(new URL(`../som/${f}.mp3`, import.meta.url)).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no)));
 async function tune() { // troca de música; o arquivo tem sobra nas pontas para o laço não ter emenda
   if (!ctx || !musOn || !want || now?.id === want) return; const id = want, old = now; now = { id }; if (old?.s) { old.g.gain.setTargetAtTime(0, ctx.currentTime, .15); old.s.stop(ctx.currentTime + 1); }
@@ -89,4 +89,13 @@ export function shout(ids, cool = 0, first = false) { // cool = descanso em segu
   if (!ctx || !voz || !vozOn || ctx.state !== 'running') return false; const t = ctx.currentTime, L = [].concat(ids), key = L[0]; if (t < (last[key] || 0) || (!first && t < vEnd + 1)) return false; last[key] = t + cool;
   const M = L.length > 1 ? L.filter(x => x !== prev && (x !== 'omg' || t > omgT)) : L, V = SAY[prev = M[Math.random() * M.length | 0]], [a, d] = V[Math.random() * V.length | 0], s = ctx.createBufferSource(), g = ctx.createGain(), e = ctx.createDelay(.3), eg = ctx.createGain(); s.buffer = voz; g.gain.value = .62; e.delayTime.value = .13; eg.gain.value = .2; s.connect(g).connect(fx); g.connect(e).connect(eg).connect(fx); if (prev === 'omg') omgT = t + 14; s.start(t, a, d + .06); vEnd = t + d; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(.45, t, .03); duck.gain.setTargetAtTime(1, t + d, .18); shout.log?.push(prev); return true;
 }
+// torcida gravada em arquivo; some devagar quando a tela muda
+let tor, torB; export function torcida(v = .6) { if (!ctx) return; const toca = b => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(fx); s.start(); tor = { s, g }; s.onended = () => { if (tor?.s === s) tor = null; }; torcida.n = (torcida.n || 0) + 1; }; calaTorcida(); const id = calaTorcida.id; if (torB) toca(torB); else get('torcida').then(b => { torB = b; if (id === calaTorcida.id) toca(b); }).catch(() => {}); }
+export function calaTorcida() { calaTorcida.id = (calaTorcida.id || 0) + 1; if (tor) { tor.g.gain.setTargetAtTime(0, ctx.currentTime, .2); try { tor.s.stop(ctx.currentTime + 1.2); } catch {} tor = null; } }
+export const conta = k => tone(700 + k * 26, 0, .05, 'square', .07);
+export const trofeu = l => [[784, 1047, 1319, 1568], [659, 880, 1109], [587, 784, 988]][l].forEach((f, i) => { tone(f, i * .09, .5, 'triangle', .2); tone(f * 2, i * .09, .35, 'sine', .07); });
+export const troca = up => tone(up ? 520 : 420, 0, .16, 'triangle', .16, up ? 880 : 260);
+export const pisao = () => { if (!ctx) return; tone(110, 0, .16, 'sine', .5, 42); burst(0, .09, 'lowpass', 900, .7, .5); };
+export const pulo = () => { if (!ctx) return; tone(140, 0, .1, 'sine', .28, 60); burst(0, .05, 'lowpass', 1400, .7, .2); };
+export const triste = () => [311, 294, 277, 233].forEach((f, i) => { tone(f, i * .34, i === 3 ? 1.1 : .32, 'sawtooth', .1, i === 3 ? f * .84 : f * .97); tone(f / 2, i * .34, i === 3 ? 1.1 : .32, 'triangle', .16, i === 3 ? f * .42 : f * .485); });
 export const state = () => ({ musica: now?.s ? now.id : null, dur: now?.b?.duration, voz: voz?.duration, ctx: ctx?.state, vol: mus?.gain.value });

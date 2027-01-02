@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Corrida da família</title>
-<meta name="claude:search" content="Jogo de corrida 3D em português para celular, feito para crianças pequenas. A pessoa escolhe entre oito carros e quatro pistas (praia, serra, cidade à noite e as ruas de Poços de Caldas) e dirige com duas setas grandes, com aceleração automática, câmera atrás do carro, velocímetro, mapa e classificação final. Visual realista, no estilo de um racing game ou kart de videogame.">
+<meta name="claude:search" content="Jogo de corrida 3D em português para celular, feito para crianças pequenas. A pessoa escolhe entre oito carros e cinco pistas (praia, serra, cidade neon com looping, Poços de Caldas e Rio de Janeiro), em corrida única ou campeonato com pontos e pódio, e dirige com duas setas grandes, com aceleração automática, câmera atrás do carro, velocímetro, mapa e classificação final. Visual realista, no estilo de um racing game ou kart de videogame.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#16130f">
@@ -23,6 +23,7 @@
 <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V3h6v2.500H5.500V9zm12-6h6v6h-2.500V5.500H15zM3 15h2.500v3.500H9V21H3zm15.500 0H21v6h-6v-2.500h3.500z"/></symbol>
 <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></symbol>
 <symbol id="i-buz" viewBox="0 0 24 24"><path d="M3 9v6h4l7 5V4L7 9zm13-.8v7.600a4.500 4.500 0 0 0 0-7.600zm0-4.700v2.200a7 7 0 0 1 0 12.600v2.200a9.200 9.200 0 0 0 0-17z"/></symbol>
+<symbol id="i-taca" viewBox="0 0 24 24"><path d="M7 3h10v2h4v3.500a4.500 4.500 0 0 1-4.300 4.500A5.500 5.500 0 0 1 13.200 15.700V18H17v3H7v-3h3.800v-2.300A5.500 5.500 0 0 1 7.300 13 4.500 4.500 0 0 1 3 8.500V5h4zm0 4H5v1.500A2.500 2.500 0 0 0 7 11zm10 0v4a2.500 2.500 0 0 0 2-2.500V7z"/></symbol>
 <symbol id="i-gas" viewBox="0 0 48 48"><path d="M24 6 7 25h10v17h14V25h10z"/></symbol>
 <symbol id="i-stop" viewBox="0 0 48 48"><path d="M16 5h16l11 11v16L32 43H16L5 32V16zm-3 16v6h22v-6z" fill-rule="evenodd"/></symbol>
 </defs></svg>
@@ -38,7 +39,7 @@
   </section>
   <div id="pistas" role="group" aria-label="Escolha a pista"></div>
   <section id="lado"><div id="cores" role="group" aria-label="Cor do carro"></div>
-    <button id="jogar">Jogar</button><p id="resumo"></p></section>
+    <div id="acoes"><button id="jogar">Jogar</button><button id="bt-copa"><svg aria-hidden="true"><use href="#i-taca"/></svg>Campeonato</button></div><p id="resumo"></p></section>
 </main>
 
 <div id="toque"></div>
@@ -55,11 +56,14 @@
   <div id="l-topo"><button class="ic" id="l-sair">Sair</button><button class="ic" id="l-rap" aria-pressed="false">Rápido<i></i></button></div>
   <div id="l-pad" aria-hidden="true"><i></i></div>
   <div id="l-alt"><button class="ic" id="l-sobe" aria-label="Subir"><svg viewBox="0 0 48 48"><use href="#i-gas"/></svg></button><button class="ic" id="l-desce" aria-label="Descer"><svg viewBox="0 0 48 48"><use href="#i-gas"/></svg></button></div></div>
+<div id="cena"><div id="leg" aria-live="polite"><b id="leg-t"></b><span id="leg-s"></span></div><div id="cena-b"><button id="cena-2" hidden>Menu</button><button class="forte" id="cena-1">Continuar</button></div></div>
 <div id="msg" aria-live="assertive"></div>
 <canvas id="confete" hidden></canvas>
 
 <div class="veu" id="pausa" hidden><div class="caixa peq"><h2>Pausa</h2><button class="forte" id="p-cont">Continuar</button><button id="p-rec">Recomeçar</button><button id="p-op">Opções</button><button id="p-menu">Sair para o menu</button></div></div>
-<div class="veu" id="fim" hidden><div class="caixa"><div class="tit"><h2 id="fim-t"></h2><p id="fim-s"></p></div><ol id="rank"></ol><div class="bts"><button class="forte" id="f-de-novo">Correr de novo</button><button id="f-prox">Próxima pista</button><button id="f-menu">Menu</button></div></div></div>
+<div class="veu" id="fim" hidden><div class="caixa"><div class="tit"><h2 id="fim-t"></h2><p id="fim-s"></p></div><ol id="rank" class="rk"></ol><div class="bts" id="fim-s1"><button class="forte" id="f-podio">Ir para o pódio</button></div><div class="bts" id="fim-n"><button class="forte" id="f-de-novo">Correr de novo</button><button id="f-prox">Próxima pista</button><button id="f-menu">Menu</button></div></div></div>
+<div class="veu" id="copa" hidden><div class="caixa lar"><div class="cab"><h2>Campeonato</h2><button id="copa-x">Voltar</button></div><div class="rol"><p class="exp" id="copa-p"></p><div id="copa-l"></div><div class="op pts"><div><b>Pontos por corrida</b><small>Quem somar mais no final leva a taça.</small></div><ol id="copa-pts"></ol></div></div><div class="bts"><button id="copa-c" hidden></button><button class="forte" id="copa-ok">Começar</button></div></div></div>
+<div class="veu" id="tabela" hidden><div class="caixa"><div class="tit"><h2 id="tab-t"></h2><p id="tab-s"></p></div><ol id="tab" class="rk"></ol><div class="bts"><button class="forte" id="tab-ok"></button><button id="tab-x">Sair e continuar depois</button></div></div></div>
 <div class="veu" id="opcoes" hidden><div class="caixa lar"><div class="cab"><h2>Opções</h2><button class="forte" id="fechar">Pronto</button></div><div class="rol"><div class="op" id="op-livre"><div><b>Navegação livre</b><small>Passeie pela pista escolhida e olhe para qualquer lado.</small></div><button class="forte" id="bt-livre">Passear</button></div><div id="lista"></div><div class="op"><label for="nome"><b>Nome do piloto</b><small>Aparece na classificação.</small></label><input id="nome" maxlength="12" autocomplete="off"></div><p class="cred">Mapa de Poços de Caldas: © colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Relevo: NASA SRTM. Números das casas e nomes das lojas: IBGE, Censo 2022 (CNEFE). Marcas e logotipos pertencem aos seus donos e aparecem só para identificar os lugares.</p></div></div></div>
 <div id="carregando"><h2>Corrida da família</h2><div class="trilho"><i id="barra"></i></div><p>Preparando a pista…</p></div>
 <script type="module" src="js/main.js"></script>
