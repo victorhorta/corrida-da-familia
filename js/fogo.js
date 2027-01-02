@@ -5,8 +5,8 @@ import { liga } from './reflexo.js';
 
 export const tempo = { value: 0 }; // relógio comum, avançado uma vez por quadro
 // pontas de escapamento: [x, y, z, para cima?]
-export const PONTAS = { falcao: [[.2, .36, -2.31], [-.2, .36, -2.31]], joaninha: [[.17, .3, -2.11], [-.17, .3, -2.11]], pimenta: [[.45, .28, -1.95]], trilha: [[.55, .36, -2.27]], touro: [[.56, .4, -2.72], [-.56, .4, -2.72]], raio: [[0, .5, -2.36]], trovao: [[.5, .31, -2.49], [-.5, .31, -2.49]], gigante: [[.76, 3.1, -.78, 1], [-.76, 3.1, -.78, 1]], moto: [[-.203, .68, -.985]] };
-const NEON = { falcao: '#00e5ff', joaninha: '#ff2fb4', pimenta: '#39ff14', trilha: '#ff6a00', touro: '#19a8ff', raio: '#b026ff', trovao: '#ff1744', gigante: '#39ff14', moto: '#00e5ff' };
+export const PONTAS = { falcao: [[.2, .36, -2.31], [-.2, .36, -2.31]], joaninha: [[.17, .3, -2.11], [-.17, .3, -2.11]], pimenta: [[.45, .28, -1.95]], trilha: [[.55, .36, -2.27]], touro: [[.56, .4, -2.72], [-.56, .4, -2.72]], raio: [[0, .5, -2.36]], trovao: [[.5, .31, -2.49], [-.5, .31, -2.49]], gigante: [[.76, 3.1, -.78, 1], [-.76, 3.1, -.78, 1]], moto: [[-.203, .68, -.985]], gaviao: [[.55, .9, -2.66], [-.55, .9, -2.66]] };
+const NEON = { falcao: '#00e5ff', joaninha: '#ff2fb4', pimenta: '#39ff14', trilha: '#ff6a00', touro: '#19a8ff', raio: '#b026ff', trovao: '#ff1744', gigante: '#39ff14', moto: '#00e5ff', gaviao: '#ff2fb4' };
 
 // partículas sem estado: cada uma é um quadradinho virado para a câmera, e a posição sai só do relógio
 const VS = `attribute vec3 org; attribute vec3 vel; attribute vec4 par; uniform float uT, uA; varying vec2 q; varying float l, tipo, forca;
@@ -24,7 +24,7 @@ function brasas(L) { // L = [origem, velocidade, vida, raio, tipo]: 0 chama do e
   const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uT: tempo, uA: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 3; return o;
 }
 export function escape(id) {
-  const L = []; for (const [x, y, z, cima] of PONTAS[id]) { const gr = id === 'gigante' ? 1.5 : 1, v = (k, s) => cima ? [0, k, -k * .45] : [0, s, -k]; for (let i = 0; i < 16; i++) L.push([[x, y, z], v(1.15 * gr, .06), .2 + i % 4 * .03, .125 * gr, 0]); for (let i = 0; i < 7; i++) L.push([[x, y, z], v(1.7 * gr, .5), .8 + i % 3 * .15, .17 * gr, 1]); }
+  const L = []; for (const [x, y, z, cima] of PONTAS[id]) { const gr = id === 'gigante' ? 1.5 : id === 'gaviao' ? 1.7 : 1, v = (k, s) => cima ? [0, k, -k * .45] : [0, s, -k]; for (let i = 0; i < 16; i++) L.push([[x, y, z], v(1.15 * gr, .06), .2 + i % 4 * .03, .125 * gr, 0]); for (let i = 0; i < 7; i++) L.push([[x, y, z], v(1.7 * gr, .5), .8 + i % 3 * .15, .17 * gr, 1]); }
   const o = brasas(L), u = o.material.uniforms.uA; u.value = 0; o.visible = false; o.forca = (f, dt) => { u.value += (f - u.value) * Math.min(1, dt * (f > u.value ? 14 : 5)); o.visible = u.value > .02; }; o.fim = () => { o.geometry.dispose(); o.material.dispose(); }; return o;
 }
 
@@ -41,7 +41,7 @@ function adesivos(neon) { // metade de cima: lateral; metade de baixo: teto e ca
 }
 const tex = {};
 export function pinturaDoida(id, spec) {
-  const neon = NEON[id], map = tex[id] ||= adesivos(neon), m = new THREE.MeshPhysicalMaterial({ color: DOIDA, side: THREE.DoubleSide, metalness: 1, roughness: .2, clearcoat: 1, clearcoatRoughness: .03 }), h = spec.h, base = id === 'gigante' ? 1.2 : id === 'raio' ? .1 : id === 'moto' ? .2 : .3;
+  const neon = NEON[id], map = tex[id] ||= adesivos(neon), m = new THREE.MeshPhysicalMaterial({ color: DOIDA, side: THREE.DoubleSide, metalness: 1, roughness: .2, clearcoat: 1, clearcoatRoughness: .03 }), h = spec.h, base = id === 'gigante' ? 1.2 : id === 'raio' ? .1 : id === 'moto' ? .2 : id === 'gaviao' ? .6 : .3;
   const g = s => {
     Object.assign(s.uniforms, { uT: tempo, uAd: { value: map }, uTam: { value: new THREE.Vector4(spec.len, base, h - base, id === 'raio' ? 1.3 : spec.wid) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO, vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position; vON = normal;');
@@ -63,10 +63,18 @@ export function enfeites(id, spec, rodas) { // neon embaixo, aros acesos e labar
   const cor = new THREE.Color(NEON[id]), g = new THREE.Group(), own = [], G = o => (own.push(o), o), nm = G(new THREE.MeshBasicMaterial({ color: cor.clone().multiplyScalar(1.7), toneMapped: true }));
   if (!halo) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const u = Math.max(0, Math.abs(i - 63.5) / 64 - .42) / .58, v = Math.max(0, Math.abs(j - 63.5) / 64 - .62) / .38, d = Math.min(1, Math.hypot(u, v)), k = (j * 128 + i) * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = 255 * (1 - d) ** 2; } x.putImageData(im, 0, 0); halo = new THREE.CanvasTexture(c); }
   const pl = new THREE.Mesh(G(new THREE.PlaneGeometry(spec.wid + (spec.moto ? 1 : 1.9), spec.len + (spec.moto ? 1 : 1.7))), G(new THREE.MeshBasicMaterial({ map: halo, color: cor, transparent: true, opacity: .7, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3 }))); pl.rotation.x = -Math.PI / 2; pl.position.y = .045; pl.renderOrder = 2; g.add(pl);
-  const [f, t] = spec.w, lx = id === 'moto' ? .17 : id === 'raio' ? .68 : id === 'gigante' ? .9 : spec.wid / 2 - .1, ly = id === 'gigante' ? 1.22 : id === 'raio' ? .17 : spec.R * .62, l = f[1] - t[1] - spec.R * 2.5; for (const s of [1, -1]) { const b = new THREE.Mesh(G(new THREE.CapsuleGeometry(.022, l, 4, 10)), nm); b.rotation.x = Math.PI / 2; b.position.set(s * lx, ly, (f[1] + t[1]) / 2); g.add(b); }
+  const [f, t] = spec.w, lx = id === 'moto' ? .17 : id === 'gaviao' ? .8 : id === 'raio' ? .68 : id === 'gigante' ? .9 : spec.wid / 2 - .1, ly = id === 'gigante' ? 1.22 : id === 'gaviao' ? .68 : id === 'raio' ? .17 : spec.R * .62, l = f[1] - t[1] - spec.R * 2.5; for (const s of [1, -1]) { const b = new THREE.Mesh(G(new THREE.CapsuleGeometry(.022, l, 4, 10)), nm); b.rotation.x = Math.PI / 2; b.position.set(s * lx, ly, (f[1] + t[1]) / 2); g.add(b); }
   (spec.moto ? [...rodas, ...rodas] : rodas).forEach((w, i) => { const q = spec.w[spec.moto ? i % 2 : i >> 1], sd = spec.moto ? i > 1 : i % 2, a = new THREE.Mesh(G(new THREE.TorusGeometry(spec.R * (spec.rim.rim + .03), .013, 8, 48)), nm); a.rotation.y = Math.PI / 2; a.position.x = (sd ? -1 : 1) * (q[2] / 2 + .012); w.st.add(a); });
   // labaredas: das caixas de roda, da traseira e da beirada do teto, sempre correndo para trás
-  const L = [], R = (a, b) => a + Math.random() * (b - a), k = spec.R / .36; for (const [i, w] of spec.w.entries()) for (const s of [1, -1]) for (let n = 0; n < 9; n++) L.push([[s * (w[0] + w[2] * .3), spec.R * R(.5, 1.9), w[1] - spec.R * R(.5, 1.1)], [s * .08, R(.25, .6) * k, -R(.5, 1)], R(.35, .6), R(.1, .17) * k, 2]);
+  const L = [], R = (a, b) => a + Math.random() * (b - a), k = spec.jato ? .9 : spec.R / .36, alto = spec.jato ? .75 : 0; for (const [i, w] of spec.w.entries()) for (const s of [1, -1]) for (let n = 0; n < 9; n++) L.push([[s * (w[0] + w[2] * .3), alto + spec.R * R(.5, 1.9), w[1] - spec.R * R(.5, 1.1)], [s * .08, R(.25, .6) * k, -R(.5, 1)], R(.35, .6), R(.1, .17) * k, 2]);
   const zt = -spec.len / 2, yt = id === 'gigante' ? 1.5 : id === 'raio' ? .5 : spec.h * .5; for (let n = 0; n < 26; n++) { const a = R(-1, 1); L.push([[a * (spec.wid / 2 - .15) * (id === 'raio' ? .5 : 1), yt + R(-.15, .2), zt + R(0, .1)], [0, R(.25, .65), -R(.15, .5)], R(.35, .65), R(.1, .18), 2]); }
-  const fg = brasas(L); g.add(fg); own.push(fg.geometry, fg.material); return { g, anda() { pl.material.opacity = (spec.moto ? .4 : .7) + .15 * Math.sin(tempo.value * 5); }, fim: () => own.forEach(o => o.dispose()) };
+  const fg = brasas(L); g.add(fg); own.push(fg.geometry, fg.material); return { g, pl, anda() { pl.material.opacity = (spec.moto ? .4 : .7) + .15 * Math.sin(tempo.value * 5); }, fim: () => own.forEach(o => o.dispose()) };
+}
+
+// cone de vapor da barreira do som: abre em volta do avião e some
+export function barreira() {
+  const g = new THREE.CylinderGeometry(.5, 2.3, 1.7, 40, 6, true); g.rotateX(Math.PI / 2); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uK: { value: 1 } },
+    vertexShader: 'varying vec2 q; uniform float uK; void main() { q = uv; vec3 p = position; p.xy *= .75 + uK * .75; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
+    fragmentShader: 'varying vec2 q; uniform float uK; void main() { float a = pow(1. - q.y, 1.5) * smoothstep(0., .12, q.y) * (.75 + .25 * sin(q.x * 75. + sin(q.x * 31.) * 3.)) * sin(3.1416 * sqrt(uK)); gl_FragColor = vec4(vec3(.94, .97, 1.), a * .6); }' });
+  const o = new THREE.Mesh(g, m); o.position.set(0, 1.35, -.5); o.renderOrder = 4; o.visible = false; let t = 9; o.dispara = () => { t = 0; o.visible = true; }; o.anda = dt => { if (!o.visible) return; t += dt / 1.1; m.uniforms.uK.value = Math.min(1, t); if (t >= 1) o.visible = false; }; o.fim = () => { g.dispose(); m.dispose(); }; return o;
 }

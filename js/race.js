@@ -18,7 +18,8 @@ export class Race {
     this.me = racers.find(c => c.me); this.p = {};
   }
   rank() { return [...this.cars].sort((a, b) => (a.end ?? 1e9) - (b.end ?? 1e9) || b.s - a.s); }
-  curveV(s, v, grip) { let k = 0; for (let i = 0; i < 5; i++) k = Math.max(k, Math.abs(this.tk.at(s + i * v * .22, this.p).k)); return Math.sqrt(31 * grip / Math.max(k, 1e-4)); }
+  topo(sp) { return sp.topo || this.lv.v * sp.vmax; }
+  curveV(s, v, grip, n = 5) { let k = 0; for (let i = 0; i < n; i++) k = Math.max(k, Math.abs(this.tk.at(s + i * v * .22, this.p).k)); return Math.sqrt(31 * grip / Math.max(k, 1e-4)); }
   drive(c, dt) { // piloto automático (adversários e volta de chegada)
     const tk = this.tk, me = this.me, k = tk.at(c.s + c.v * .5, this.p).k, hw = tk.hw - tk.nar(c.s + c.v * .4);
     c.laneT -= dt; if (c.laneT < 0) { c.laneT = 2 + Math.random() * 3; c.off = (Math.random() - .5) * hw * .9; }
@@ -28,7 +29,7 @@ export class Race {
     for (const o of this.cars) if (o !== c && Math.abs(o.s - c.s) < (o.spec.len + c.spec.len) / 2 + 1.5) { const gap = (o.spec.wid + c.spec.wid) / 2 + .35; if (o.d > c.d) lane = Math.min(lane, o.d - gap); else lane = Math.max(lane, o.d + gap); }
     lane = clamp(lane, -hw + 1.8, hw - 1.8); c.lane += clamp(lane - c.lane, -4 * dt, 4 * dt);
     let f = c.me ? .6 : c.f; if (!c.me) { const g = c.s - me.s; f *= g > 0 ? 1 - this.lv.back * clamp(g / 110, 0, 1) : 1 + this.lv.push * clamp(-g / 90, 0, 1); }
-    return { want: clamp((c.lane - c.d) * .09, -.2, .2), v: Math.min(this.lv.v * f * c.spec.vmax, this.curveV(c.s, c.v, c.spec.grip), block) };
+    return { want: clamp((c.lane - c.d) * .09, -.2, .2), v: Math.min(this.topo(c.spec) * f, this.curveV(c.s, c.v, c.spec.grip, c.spec.jato ? 7 : 5), block) };
   }
   step(dt, input) {
     const tk = this.tk, lv = this.lv; if (this.go) this.t += dt;
@@ -37,13 +38,13 @@ export class Race {
       const na = tk.nar(c.s), hw = tk.hw - na, off = Math.max(0, Math.abs(c.d) - hw - .2);
       if (auto) { const r = this.drive(c, dt); vt = r.v; want = r.want; st = clamp(want * 4 + k * 22, -1, 1); }
       else {
-        st = input.steer; const gas = this.opt.auto || input.gas; vt = gas ? lv.v * sp.vmax : 0;
-        if (this.opt.auto || this.opt.help === 'muita') vt = Math.min(vt, this.curveV(c.s, c.v, sp.grip * 1.12));
+        st = input.steer; const gas = this.opt.auto || input.gas; vt = gas ? this.topo(sp) : 0;
+        if (this.opt.auto || this.opt.help === 'muita') vt = Math.min(vt, this.curveV(c.s, c.v, sp.grip * 1.12, sp.jato ? 7 : 5));
         if (off > .6) vt = Math.min(vt, lv.v * (this.opt.help === 'muita' ? .6 : .48)); if (input.brake) vt = 0; c.gas = gas && !input.brake;
       }
       const ls = tk.laco && tk.mod(c.s), imp = tk.laco && this.go && ls > tk.laco.a - 44 && ls < tk.laco.b; if (imp) vt = Math.max(vt, 31); // as setas empurram: ninguém para de cabeça para baixo
       if (!this.go) { vt = 0; c.v = 0; }
-      c.v = vt > c.v ? Math.min(vt, c.v + acc * (1.08 - .8 * c.v / (lv.v * 1.05)) * dt) : Math.max(vt, c.v - (c.me && input.brake && !c.end ? 30 : off > .6 ? 20 : c.me && vt === 0 ? 7 : 16) * dt); if (imp && c.v < 30) c.v = Math.min(30, c.v + 34 * dt);
+      c.v = vt > c.v ? Math.min(vt, c.v + acc * (1.08 - .8 * c.v / (sp.topo || lv.v * 1.05)) * dt) : Math.max(vt, c.v - (c.me && input.brake && !c.end ? 30 : off > .6 ? 20 : c.me && vt === 0 ? 7 : 16) * (sp.freio || 1) * dt); if (imp && c.v < 30) c.v = Math.min(30, c.v + 34 * dt);
       const u = c.v / lv.v, dsdt = c.v * Math.cos(c.a) / Math.max(.5, 1 - k * c.d); c.steer += (st - c.steer) * Math.min(1, dt * 9);
       const help = auto ? 'muita' : this.opt.help;
       if (help === 'muita') { // o carro já faz a curva; o botão escolhe o lado

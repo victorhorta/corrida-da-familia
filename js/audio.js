@@ -5,10 +5,11 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // ---------- motor ----------
 export function engineLoop(p, rpm, sr) { // trecho que repete sem emenda; função pura (também usada nos testes)
-  const cyc = Math.max(4, Math.round(.55 * rpm / 120)), N = Math.round(cyc * 120 / rpm * sr), x = new Float32Array(N), n = p.cyl; let seed = 7 + n * 31; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const cyc = Math.max(4, Math.round((p.jato ? 1.7 : .55) * rpm / 120)), N = Math.round(cyc * 120 / rpm * sr), x = new Float32Array(N), n = p.cyl; let seed = 7 + n * 31; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const off = [], amp = []; for (let i = 0; i < n; i++) { off.push((R() - .5) * p.uneven * 1.3); amp.push(1 - R() * (.12 + p.uneven)); } // ordem de ignição desigual = borbulhar de V8
   const wide = clamp(.0034 - rpm * 2.2e-7, .0011, .0034) / p.tone;
-  for (let c = 0; c < cyc; c++) for (let i = 0; i < n; i++) { const at = (c + (i + off[i]) / n) / cyc * N, a = amp[i] * (.92 + R() * .16), len = Math.round(wide * 4.5 * sr), i0 = Math.floor(at);
+  if (p.jato) { const h = (m, a) => { const k = Math.round(cyc * m); for (let i = 0; i < N; i++) x[i] += a * Math.sin(2 * Math.PI * k * i / N); }; for (let i = 0; i < N; i++) x[i] = (R() * 2 - 1) * .8; h(14, .1); h(14.13, .07); h(21.07, .05); } // turbina: sopro largo e o assobio das pás
+  else for (let c = 0; c < cyc; c++) for (let i = 0; i < n; i++) { const at = (c + (i + off[i]) / n) / cyc * N, a = amp[i] * (.92 + R() * .16), len = Math.round(wide * 4.5 * sr), i0 = Math.floor(at);
     for (let k = 0; k < len; k++) { const t = k / sr / wide, e = Math.exp(-t * 1.5), q = (i0 + k + N) % N; x[q] += a * (Math.sin(Math.PI * Math.min(t, 2.6)) * e + (R() * 2 - 1) * p.rasp * .35 * e * (t < 1.4 ? 1 : .3)); } }
   // ressonâncias do escapamento (duas voltas no laço para a emenda sumir)
   const y = new Float32Array(N), T = p.tone; for (const [f, g, q] of [[82 * T, 1.5 * p.bass, 3], [168 * T, 1.15 * p.bass, 4], [335 * T, .85, 5], [690 * T, .5, 5], [1350 * T, .3 + p.rasp * .25, 4], [2700 * T, .1 + p.rasp * .2, 3]]) {
@@ -26,12 +27,13 @@ class Motor {
     this.L = buffers(id, p).map(([b, r]) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(this.lp); s.start(0, Math.random() * b.duration); return { s, g, r }; }); }
   set(dt, u, gas, vol, { free, pan = 0, dop = 1 } = {}) {
     const p = this.p, G = [.17, .31, .47, .66, .86, 1.14], t = ctx.currentTime; this.sh -= dt; let want;
-    if (free) want = p.idle + gas * (p.max - p.idle) * .55; // acelerando parado na largada
+    if (p.jato) want = p.idle + (p.max - p.idle) * (free ? gas * .5 : clamp(.25 + u * .7, 0, 1)); // turbina não tem marcha
+    else if (free) want = p.idle + gas * (p.max - p.idle) * .55; // acelerando parado na largada
     else { if (this.sh <= 0) { if (u > G[this.gear] * .97 && this.gear < 5) { this.gear++; this.sh = .17; this.up = true; } else if (this.gear > 0 && u < G[this.gear - 1] * .74) { this.gear--; this.sh = .12; this.up = false; } } want = Math.max(p.idle, p.max * .97 * u / G[this.gear]); if (this.gear === 0 && gas > .5) want = Math.max(want, p.max * .42); }
     this.rpm += (want - this.rpm) * Math.min(1, dt * (free ? 5 : 13)); const shift = this.sh > 0 && this.up && !free, load = shift ? .12 : gas, r = this.rpm * (1 + Math.sin(t * 9) * .004) * dop, x = clamp(Math.log(r / this.L[0].r) / Math.log(this.L[2].r / this.L[0].r) * 2, 0, 2);
     const w = [clamp(1 - x, 0, 1), 1 - Math.abs(x - 1), clamp(x - 1, 0, 1)]; this.L.forEach((l, i) => { l.s.playbackRate.setTargetAtTime(clamp(r / l.r, .25, 4), t, .025); l.g.gain.setTargetAtTime(Math.sqrt(Math.max(0, w[i])), t, .03); });
     const k = clamp(r / p.max, 0, 1); this.lp.frequency.setTargetAtTime((420 + k * 1900) * (.55 + load * 1.5), t, .05); this.g.gain.setTargetAtTime(vol * this.lvl * (.5 + .3 * k + .32 * load) * (shift ? .55 : 1), t, .035); this.pn?.pan.setTargetAtTime(pan, t, .06);
-    if (this.was > .6 && gas < .2 && k > .55 && vol > .5 || (shift && !this.sw && k > .6 && p.rasp > .48)) pops(vol * p.rasp, p.tone); this.was = gas; this.sw = shift;
+    if (!p.jato && this.was > .6 && gas < .2 && k > .55 && vol > .5 || (shift && !this.sw && k > .6 && p.rasp > .48)) pops(vol * p.rasp, p.tone); this.was = gas; this.sw = shift;
   }
   mute() { this.g.gain.setTargetAtTime(0, ctx.currentTime, .06); }
 }
@@ -62,6 +64,8 @@ export function drive(s) { // chamado a cada quadro
 // ---------- efeitos ----------
 function tone(f, t0, d, type = 'square', v = .18, f2) { if (!ctx) return; const t = ctx.currentTime + t0, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.setValueAtTime(v, t + d * .5); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(fx); o.start(t); o.stop(t + d + .05); }
 function burst(t0, d, type, f, q, v) { const t = ctx.currentTime + t0, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = initAudio.noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(b).connect(g).connect(fx); s.start(t, Math.random() * 2); s.stop(t + d + .03); }
+export const estrondo = () => { if (!ctx) return; for (const t of [0, .13]) { tone(95, t, .5, 'sine', .7, 30); burst(t, .35, 'lowpass', 700, .6, .9); } burst(.2, 1.3, 'lowpass', 320, .5, .5); }; // barreira do som
+export const premio = () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => { tone(f, i * .08, .4, 'triangle', .2); tone(f * 2, i * .08, .3, 'sine', .06); });
 export const beep = go => tone(go ? 880 : 440, 0, go ? .7 : .22, 'square', .14);
 export const click = () => tone(620, 0, .07, 'triangle', .16, 900);
 export const horn = () => { for (const f of [392, 494]) { tone(f, 0, .45, 'sawtooth', .1); tone(f * 1.005, 0, .45, 'square', .05); } };

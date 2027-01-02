@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
 import { SPECS, DOIDA } from './specs.js';
-import { escape, pinturaDoida, enfeites } from './fogo.js';
+import { escape, pinturaDoida, enfeites, barreira } from './fogo.js';
 import { makePiloto } from './piloto.js';
 import { liga, reflete, metalica } from './reflexo.js';
 let DET = 1; // densidade das malhas: 1 simples, 1.6 detalhada
@@ -179,6 +179,10 @@ const cyl = (r1, r2, h, x, y, z, mat, ax = 'y', seg = 14) => {
   const g = new THREE.CylinderGeometry(r1, r2, h, dn(seg)); if (ax === 'x') g.rotateZ(Math.PI / 2); if (ax === 'z') g.rotateX(Math.PI / 2);
   g.translate(x, y, z); return clean(sw(g, mat));
 };
+// casco por anéis [z, centro y, meia altura, meia largura, quadratura]
+const casca = (R, mat, seg = 28) => { const pos = [], idx = [], N = dn(seg), K = dn(6), L = [], at = i => R[Math.max(0, Math.min(R.length - 1, i))]; for (let j = 0; j < R.length - 1; j++) for (let k = 0; k < K || (j === R.length - 2 && k === K); k++) { const t = k / K; L.push([0, 1, 2, 3, 4].map(q => { const g = i => at(i)[q] ?? 2.3, a = g(j - 1), b = g(j), c = g(j + 1), d = g(j + 2), m = (c - a) / 2, n = (d - b) / 2, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b + (t3 - 2 * t2 + t) * m + (3 * t2 - 2 * t3) * c + (t3 - t2) * n; })); }
+  for (const [z, y, ry, rx, n] of L) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), e = 2 / n; pos.push(Math.sign(s) * Math.abs(s) ** e * Math.max(.004, rx), y + Math.sign(c) * Math.abs(c) ** e * Math.max(.004, ry), z); }
+  for (let j = 0; j < L.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, b, c, b, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return clean(sw(g, mat)); };
 const pair = f => [f(1), f(-1)];
 function bar(a, b, r, mat) { // tubo entre dois pontos
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, A.distanceTo(B), dn(7));
@@ -534,10 +538,6 @@ const SPEC = {
     return { paint: P, detail: D };
   },
   moto: () => {
-    // anéis [z, centro y, meia altura, meia largura, quadratura]
-    const casca = (R, mat, seg = 28) => { const pos = [], idx = [], N = dn(seg), K = dn(6), L = [], at = i => R[Math.max(0, Math.min(R.length - 1, i))]; for (let j = 0; j < R.length - 1; j++) for (let k = 0; k < K || (j === R.length - 2 && k === K); k++) { const t = k / K; L.push([0, 1, 2, 3, 4].map(q => { const g = i => at(i)[q] ?? 2.3, a = g(j - 1), b = g(j), c = g(j + 1), d = g(j + 2), m = (c - a) / 2, n = (d - b) / 2, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b + (t3 - 2 * t2 + t) * m + (3 * t2 - 2 * t3) * c + (t3 - t2) * n; })); }
-      for (const [z, y, ry, rx, n] of L) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), e = 2 / n; pos.push(Math.sign(s) * Math.abs(s) ** e * Math.max(.004, rx), y + Math.sign(c) * Math.abs(c) ** e * Math.max(.004, ry), z); }
-      for (let j = 0; j < L.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, b, c, b, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return clean(sw(g, mat)); };
     const P = [], D = [], esf = (x, y, z, a, b, c, m) => { const g = new THREE.SphereGeometry(1, dn(14), dn(10)); g.scale(a, b, c); g.translate(x, y, z); return clean(sw(g, m, i => [.5, .5])); };
     // carenagem: bico, laterais e quilha; tanque; rabeta; para-lamas
     P.push(casca([[.13, .6, .27, .215, 2.6], [.3, .64, .28, .225, 2.5], [.44, .755, .205, .21, 2.4], [.6, .81, .165, .185, 2.3], [.76, .815, .115, .14, 2.2], [.88, .8, .06, .085, 2], [.93, .79, .01, .02, 2]], 'plastic'), casca([[-.3, .29, .035, .07], [-.18, .33, .1, .15, 2.6], [.0, .38, .15, .19, 2.6], [.18, .47, .2, .21, 2.6], [.34, .55, .16, .17, 2.4], [.42, .58, .05, .1]], 'plastic'),
@@ -556,6 +556,34 @@ const SPEC = {
     // escapamento
     D.push(bar([.0, .28, -.1], [-.14, .34, -.42], .03, 'steel'), bar([-.14, .34, -.42], [-.185, .5, -.62], .035, 'steel'), bar([-.185, .49, -.6], [-.2, .66, -.94], .058, 'carbon'), bar([-.199, .645, -.91], [-.202, .675, -.97], .06, 'chrome'), bar([-.2, .66, -.94], [-.2025, .679, -.978], .045, 'gap')); return { paint: P, detail: D };
   },
+  gaviao: () => { // geometria em coordenadas do corpo; asas e trem saem separados para poderem se mexer
+    const P = [], D = [], A = [], T = [], mv = (g, x) => { g.translate(x, 0, 0); return g; };
+    // chapa com borda arredondada: contorno [x, z], centro y, espessura
+    const lam = (pts, th, mat) => { const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))), b = th * .42, g = new THREE.ExtrudeGeometry(sh, { depth: th - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b * 1.6, bevelSegments: dn(2), curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -th / 2 + b, 0); return clean(sw(g, mat)); };
+    const poe = (g, x, y, z) => { g.translate(x, y, z); return g; };
+    // fuselagem, bico escuro e costas
+    P.push(casca([[-1.1, 1.04, .04, .1], [-.5, 1.03, .17, .24], [.2, 1.02, .26, .3, 2.2], [.9, 1.0, .285, .285, 2.3], [1.5, .98, .255, .25, 2.2], [2.05, .94, .195, .195], [2.3, .92, .155, .157]], 'plastic', 32), casca([[-2.5, .96, .03, .24, 3], [-2.1, .97, .085, .42, 4], [-1.2, 1.0, .14, .62, 4], [-.2, 1.02, .15, .6, 4], [.45, 1.03, .1, .4, 3], [.75, 1.03, .03, .25, 3]], 'plastic', 32));
+    D.push(casca([[2.29, .92, .157, .159], [2.5, .905, .115, .117], [2.68, .892, .065, .066], [2.76, .886, .01, .01]], 'plastic', 28), bar([0, .886, 2.74], [0, .886, 2.9], .008, 'steel'));
+    // cabine em bolha, moldura e dois bancos
+    D.push(casca([[-.02, 1.2, .05, .13], [.22, 1.25, .15, .2], [.65, 1.27, .2, .215], [1.1, 1.22, .175, .195], [1.42, 1.13, .1, .13], [1.6, 1.08, .02, .04]], 'glass', 30));
+    for (const [z, y, r, h] of [[.24, 1.25, .207, .158], [.68, 1.27, .222, .206], [1.14, 1.21, .198, .174]]) { const g = new THREE.TorusGeometry(1, .07, dn(5), dn(18), Math.PI); g.scale(r, h, .16); g.translate(0, y, z); D.push(clean(sw(g, 'plastic'))); }
+    pair(s => {
+      P.push(mv(casca([[-2.38, .9, .19, .195], [-2.0, .9, .235, .24, 2.2], [-1.1, .88, .25, .26, 3], [.1, .88, .262, .25, 5], [.78, .88, .268, .21, 7]], 'plastic', 32), s * .55)); // turbina
+      D.push(box(.37, .48, .02, s * .55, .88, .785, 'gap'), box(.4, .025, .03, s * .55, 1.135, .8, 'rim'), box(.4, .025, .03, s * .55, .625, .8, 'rim'), box(.025, .5, .03, s * .745, .88, .8, 'rim'), box(.025, .5, .03, s * .355, .88, .8, 'rim'));
+      // bocal com pétalas e brasa lá dentro
+      D.push(cyl(.195, .15, .3, s * .55, .9, -2.5, 'housing', 'z', 22), cyl(.13, .13, .01, s * .55, .9, -2.652, 'gap', 'z', 20), cyl(.085, .085, .012, s * .55, .9, -2.656, 'amber', 'z', 18)); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; D.push(bar([s * .55 + Math.cos(a) * .197, .9 + Math.sin(a) * .197, -2.36], [s * .55 + Math.cos(a) * .153, .9 + Math.sin(a) * .153, -2.65], .009, 'steel')); }
+      // luva da asa, profundor e deriva
+      P.push(poe(lam([[.2, 1.3], [.68, .5], [1.12, -.1], [1.12, -.95], [.2, -1.0]].map(([x, z]) => [s * x, z]), .1, 'plastic'), 0, 1.02, 0), poe(lam([[.7, -1.75], [1.42, -2.42], [1.45, -2.72], [.72, -2.5]].map(([x, z]) => [s * x, z]), .05, 'plastic'), 0, .9, 0));
+      const fin = (L, th, m) => { const g = lam(L, th, m); g.rotateZ(Math.PI / 2); g.rotateZ(-s * .09); g.translate(s * .52, 1.05, 0); return g; }; P.push(fin([[0, -1.15], [.12, -1.42], [.75, -1.95], [.77, -2.3], [0, -2.42]], .055, 'plastic')); D.push(fin([[.56, -1.81], [.66, -1.895], [.66, -2.33], [.56, -2.345]], .066, 'yellow'), fin([[.44, -1.71], [.54, -1.795], [.54, -2.348], [.44, -2.363]], .066, 'black'));
+      // asa aberta (dobra em torno de ASA); filete e luz de ponta
+      A[s > 0 ? 0 : 1] = { p: [poe(lam([[.8, .02], [2.0, -.5], [2.02, -.86], [.8, -.82]].map(([x, z]) => [s * x, z]), .06, 'plastic'), 0, 1.02, 0)], d: [poe(lam([[1.72, -.4], [1.84, -.452], [1.84, -.84], [1.72, -.838]].map(([x, z]) => [s * x, z]), .07, 'yellow'), 0, 1.02, 0), box(.03, .05, .2, s * 2.03, 1.02, -.66, s > 0 ? 'tail' : 'lamp')] };
+      D.push(box(.012, .05, .5, s * .262, 1.02, 1.5, 'yellow', .06), box(.008, .012, 1.3, s * .805, 1.0, -.2, 'black'));
+      // pernas do trem principal
+      T.push(bar([s * .6, .7, -.7], [s * .62, .17, -.75], .035, 'steel'), bar([s * .6, .66, -.4], [s * .615, .3, -.72], .018, 'chrome'));
+    });
+    T.push(bar([0, .76, 1.7], [0, .17, 1.75], .03, 'steel'), bar([0, .76, 1.45], [0, .36, 1.72], .015, 'chrome'), box(.05, .05, .03, 0, .5, 1.77, 'lamp')); D.push(box(.1, .02, .5, 0, 1.19, -.5, 'black'));
+    return { paint: P, detail: D, asas: A, trem: T };
+  },
 };
 
 export const CARS = SPECS;
@@ -568,6 +596,7 @@ function parts(id, fino) {
   const res = cache[ch] = {
     paint: mergeGeometries(b.paint.map(clean)), detail: mergeGeometries(b.detail.map(clean)),
     wheels: c.w.map(w => { const r = wheel(c.R, w[2], c.rim); return c.moto ? mergeGeometries([r, r.clone().rotateY(Math.PI)]) : r; }),
+    asas: b.asas?.map(a => ({ p: mergeGeometries(a.p), d: mergeGeometries(a.d) })), trem: b.trem && mergeGeometries(b.trem),
   }; DET = 1; return res;
 }
 // piloto deitado no tanque, mãos no guidão e pés nas pedaleiras; k = quanto pendura para dentro da curva
@@ -587,12 +616,16 @@ export function makeCar(id, color, fancy = true) {
   const m = new THREE.Mesh(p.paint, paint), d = new THREE.Mesh(p.detail, detailMaterial());
   if (!doida) liga(paint, fancy ? metalica : null, fancy ? 'metal' : ''); liga(detailMaterial());
   m.castShadow = d.castShadow = true; body.add(m, d); g.add(body);
-  const wheels = [];
-  c.w.forEach((w, i) => { for (const s of c.moto ? [1] : [1, -1]) { const st = new THREE.Group(), me = new THREE.Mesh(p.wheels[i], detailMaterial()); if (s < 0) me.rotation.y = Math.PI; me.castShadow = !!c.rim.lugs || id === "raio"; const spin = new THREE.Group(); spin.add(me); st.add(spin); st.position.set(s * w[0], c.R, w[1]); (c.moto ? body : g).add(st); wheels.push({ st, spin, front: i === 0 }); } });
+  const wheels = [], trem = new THREE.Group(), asas = []; let ab = 1, rec = 0;
+  if (c.jato) { body.add(trem); trem.add(new THREE.Mesh(p.trem, detailMaterial())); p.asas.forEach((a, i) => { const s = i ? -1 : 1, o = new THREE.Group(); o.position.set(s * .98, 0, -.38); for (const [q, t] of [[a.p, paint], [a.d, detailMaterial()]]) { const e = new THREE.Mesh(q, t); e.position.set(-s * .98, 0, .38); e.castShadow = true; o.add(e); } body.add(o); asas.push(o); }); }
+  c.w.forEach((w, i) => { for (const s of c.moto ? [1] : [1, -1]) { const st = new THREE.Group(), me = new THREE.Mesh(p.wheels[i], detailMaterial()); if (s < 0) me.rotation.y = Math.PI; me.castShadow = !!c.rim.lugs || id === "raio"; const spin = new THREE.Group(); spin.add(me); st.add(spin); st.position.set(s * w[0], c.R, w[1]); (c.jato ? trem : c.moto ? body : g).add(st); wheels.push({ st, spin, front: i === 0 }); } });
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(c.wid + (c.moto ? .25 : .8), c.len + (c.moto ? .5 : 1)), new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, color: 0, polygonOffset: true, polygonOffsetFactor: -2 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = .03; sh.renderOrder = 1; g.add(sh);
   let cav = null; if (c.moto) { cav = makePiloto(doida ? '#e8a30c' : color, 'FAÍSCA', 7, 0); body.add(cav.group); cav.lado = 9; }
   const inclina = (a, st) => { const k = Math.max(-1, Math.min(1, a / .6)); if (!cav || Math.abs(k - cav.lado) < .02) return; cav.lado = k; cav.posa(MONTA(k)); }; inclina(0);
-  const fogo = escape(id); body.add(fogo); const enf = doida && enfeites(id, c, wheels); if (enf) g.add(enf.g);
-  return { group: g, body, wheels, paint, spec: c, cavaleiro: cav?.group, inclina, reflete: (s, tudo) => { reflete(paint, s); if (tudo) reflete(detailMaterial(), s); }, acelera: (f, dt) => { fogo.forca(f, dt); if (enf) enf.anda(); }, setColor: v => paint.color.set(v), dispose() { cav?.dispose(); fogo.fim(); if (enf) enf.fim(); paint.dispose(); sh.geometry.dispose(); sh.material.dispose(); } };
+  const fogo = escape(id); body.add(fogo); const enf = doida && enfeites(id, c, wheels); if (enf) { (c.jato ? body : g).add(enf.g); if (c.jato) g.add(enf.pl); }
+  const som = c.jato && fancy ? barreira() : null; if (som) g.add(som);
+  // caça: u = fração da velocidade máxima. Decola um palmo do chão, recolhe o trem e fecha as asas
+  const voa = (u, dt) => { if (!c.jato) return 0; const S = (a, b) => { const k = Math.max(0, Math.min(1, (u - a) / (b - a))); return k * k * (3 - 2 * k); }, f = Math.min(1, dt * 3.5); ab += (1 - S(.35, .9) - ab) * f; rec += (S(.22, .4) - rec) * f; asas.forEach((o, i) => { o.rotation.y = (i ? -1 : 1) * (1 - ab) * .82; }); trem.scale.y = Math.max(.02, 1 - rec); trem.position.y = .72 * (1 - trem.scale.y); trem.visible = rec < .97; if (som) som.anda(dt); return rec * .42; };
+  return { group: g, body, wheels, paint, spec: c, cavaleiro: cav?.group, inclina, voa, estaciona: () => asas.forEach((o, i) => { o.rotation.y = (i ? -1 : 1) * .82; }), estrondo: () => som?.dispara(), reflete: (s, tudo) => { reflete(paint, s); if (tudo) reflete(detailMaterial(), s); }, acelera: (f, dt) => { fogo.forca(f, dt); if (enf) enf.anda(); }, setColor: v => paint.color.set(v), dispose() { cav?.dispose(); som?.fim(); fogo.fim(); if (enf) enf.fim(); paint.dispose(); sh.geometry.dispose(); sh.material.dispose(); } };
 }

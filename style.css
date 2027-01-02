@@ -92,3 +92,7 @@ input{font:700 17px Saira,Arial,sans-serif;width:180px;height:46px;border:2px so
 @media(max-aspect-ratio:115/100){#rank.cp li{grid-template-columns:36px 20px minmax(0,1fr) auto 42px}#tab li{grid-template-columns:36px 26px 20px minmax(0,1fr) 42px 80px}#cena{flex-direction:column;align-items:stretch;justify-content:flex-end}#leg{text-align:center;align-items:center}#cena-b button{flex:1}#bt-copa{padding:0 16px}}
 @media(max-width:360px){#bt-copa{padding:0 9px;font-size:14px}}
 @media(max-height:430px) and (min-aspect-ratio:115/100){#copa .op{padding:5px 0}#copa .seg button{min-height:42px}#copa .exp{padding-bottom:5px}#copa .caixa{gap:6px}}
+
+#carro-nome.preso::before{content:"";display:inline-block;width:.62em;height:.78em;margin-right:.28em;background:var(--yel);-webkit-mask:var(--cad) center/contain no-repeat;mask:var(--cad) center/contain no-repeat;--cad:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 25'%3E%3Cpath d='M4 11V7a6 6 0 0 1 12 0v4h2v13H2V11zm3 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E")}
+#jogar:disabled{background:#4a4f5a;color:#cfd3da;font-size:24px}
+#msg.alto{top:17%;font-size:clamp(44px,13vmin,96px)}#h-vel.mil{font-size:25px;letter-spacing:-.02em}
