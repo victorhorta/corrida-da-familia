@@ -9,12 +9,12 @@ const { rng, fbm } = T, lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, 
 const COSTA = [[-230, 520], [-90, 330], [20, 150], [190, 20], [400, -60], [560, -95], [720, -170], [900, -270]];
 function doMar(x, z) { // metros mar adentro (negativo = terra firme)
   let b = 1e9, s = 0; for (let i = 0; i < COSTA.length - 1; i++) { const [ax, az] = COSTA[i], [cx, cz] = COSTA[i + 1], ux = cx - ax, uz = cz - az, t = clamp(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)), d = Math.hypot(x - ax - ux * t, z - az - uz * t); if (d < b) { b = d; s = ux * (z - az) - uz * (x - ax) > 0 ? d : -d; } }
-  const lagoa = (1 - Math.hypot((x + 872) / 195, (z - 90) / 290)) * 195, vermelha = 112 - Math.hypot(x - 941, z + 385);
+  const lagoa = (1 - Math.hypot((x + 905) / 257, (z - 250) / 600)) * 257 * 3.2, vermelha = 112 - Math.hypot(x - 941, z + 385);
   return Math.max(s - 82, lagoa, vermelha, x - 985, Math.min(x - 260, -640 - z));
 }
 const MORROS = [ // x, z, raio x, raio z, altura
-  [-350, 52, 165, 142, 125], [-258, 388, 98, 130, 92], [345, -245, 120, 74, 62], [175, -300, 150, 105, 120], [530, -290, 165, 118, 128], [130, -560, 110, 80, 60],
-  [-620, -520, 330, 250, 250], [-250, -560, 240, 170, 130], [-900, -380, 260, 260, 190], [-930, 480, 210, 170, 170], [-60, -760, 260, 150, 110]];
+  [-350, 52, 165, 142, 125], [-258, 396, 114, 130, 92], [-395, 548, 150, 98, 84], [-497, 446, 74, 74, 46], [345, -245, 120, 74, 62], [175, -300, 150, 105, 120], [530, -290, 165, 118, 128], [130, -560, 110, 80, 60],
+  [-620, -520, 330, 250, 250], [-250, -560, 240, 170, 130], [-900, -380, 260, 260, 190], [-830, 830, 200, 150, 190], [-60, -760, 260, 150, 110]];
 export const dem = (x, z) => demB(x, z) + ladeira(x, z);
 function demB(x, z) {
   const m = doMar(x, z), base = m < -58 ? 3.95 : m < 0 ? lerp(3.95, .15, ss(-58, 2, m)) : lerp(.15, -8, ss(0, 60, m)); let h = 0;
@@ -24,7 +24,7 @@ function demB(x, z) {
 export function splat(x0, z0, W) { // R grama, G claridade do piso, B areia, A pedra
   const n = 640, a = new Uint8Array(n * n * 4), P = W / n;
   for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) { const x = x0 + (i + .5) * P, z = z0 + (j + .5) * P, h = dem(x, z), m = doMar(x, z), g = h > 6 ? Math.hypot(dem(x + 5, z) - h, dem(x, z + 5) - h) / 5 : 0, f = fbm(x / 22, z / 22, 3);
-    const lago = x < -420; a[k] = 255 * (h > 5 ? 1 : lago ? ss(-70, -55, m) * .95 : Math.hypot(x - 737, z + 458) < 100 && m < -62 ? .92 : ss(.55, .72, f) * .8); a[k + 1] = 70 + f * 60; a[k + 2] = lago ? 0 : 255 * ss(-62, -57, m); a[k + 3] = 235 * ss(.95, 1.5, g + (f - .5) * 1.1); }
+    const lago = x < -420; a[k] = 255 * (h > 5 ? 1 : lago ? ss(-125, -95, m) * .95 : Math.hypot(x - 737, z + 458) < 100 && m < -62 ? .92 : ss(.55, .72, f) * .8); a[k + 1] = 70 + f * 60; a[k + 2] = lago ? 0 : 255 * ss(-62, -57, m); a[k + 3] = 235 * ss(.95, 1.5, g + (f - .5) * 1.1); }
   const t = new THREE.DataTexture(a, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
@@ -153,7 +153,9 @@ export async function buildRio(C) {
     letr(g, placa(512, 160, '#f7ebc8', ['I M E'], '#8a5a3c'), 0, 17.5, P + .03, 6, 1.85, .05); bandeira(g, 0, A + .4, 1, 1.15); bx(g, granito, 0, 4.3, P + 1.6, 12, .75, 3.6); for (const k of [-5.3, -2.4, 5.3]) bx(g, granito, k, 0, P + 2.7, k === -2.4 ? .8 : 1.1, 4.4, 1); bx(g, liso(0x221f1d), 0, .4, P - .2, 6.9, 3.9, .1); }
   // filas de prédios: a frente do mar vai primeiro
   fila(volta(4, .8), volta(2, .2), 11.6, { min: 10, max: 12 }); fila(ida(1, .42), praiaA - 6, 11.6, { min: 8, max: 12 }); fila(volta(1, .9), volta(1, .1), 11.6, { min: 8, max: 12 }); fila(ida(5, .02), ida(5, .3), 11.6); fila(volta(5, .3), volta(5, 0), 11.6);
-  fila(ida(5, .68), ida(7, .3), 11.6, { min: 6, max: 14 }); fila(volta(7, .2), volta(5, .7), 11.6, { min: 6, max: 14 }); for (let z = 324; z < 600;) { const w = 15 + R() * 7; predio(EPI + 17.5, z + w / 2, -Math.PI / 2, w, 15, 7 + (R() * 5 | 0), pick([0, 4, 5, 1]), true); z += w + .4; } guarda(20, 21); fila(2, ida(0, .3), 11.6, { min: 6, max: 11 }); fila(sG, tk.L - 2, 11.6, { min: 6, max: 10 }); for (const [d, pb] of [[36, .9], [60, .9], [86, .8], [114, .7], [142, .6]]) fila(sG, sGf, d, { min: 7, max: 13, frente: false, salto: 4, prob: pb }); fila(volta(0, .32), volta(0, .08), 11.6, { min: 6, max: 11 });
+  fila(ida(5, .68), ida(7, .3), 11.6, { min: 6, max: 14 }); fila(volta(7, .2), volta(5, .7), 11.6, { min: 6, max: 14 }); for (let z = 324; z < 600;) { const w = 15 + R() * 7; predio(EPI + 17.5, z + w / 2, -Math.PI / 2, w, 15, 7 + (R() * 5 | 0), pick([0, 4, 5, 1]), true); z += w + .4; } // outra margem da Lagoa (Leblon e Jardim Botânico)
+  caixa(liso(0x4f7a3a, { roughness: 1 }), -1290, -6, 250, 440, 9.2, 1700, 0, { bay: 0 }); for (let z = -330; z < 900;) { const w = 18 + R() * 14; if (R() < .86) for (const x of [-1096, -1130]) caixa(fac[pick([0, 1, 3, 4, 5])], x - R() * 8, 3, z + w / 2, 18, 20 + (R() * 9 | 0) * 3.1, w, 0); z += w + 3 + R() * 9; }
+  guarda(20, 21); fila(2, ida(0, .3), 11.6, { min: 6, max: 11 }); fila(sG, perto(-407, 336, -1), 11.6, { min: 6, max: 10 }); for (const [d, pb] of [[36, .9], [60, .9], [86, .8], [114, .7], [142, .6]]) fila(sG, sGf, d, { min: 7, max: 13, frente: false, salto: 4, prob: pb }); fila(volta(0, .32), volta(0, .08), 11.6, { min: 6, max: 11 });
   for (const [d, a, b] of [[36, 8, 13], [60, 9, 15], [86, 9, 16], [114, 8, 15]]) { const o = { min: a, max: b, frente: false, salto: 3 + d / 30 }; fila(volta(5, .3), volta(1, .1), d, o); fila(ida(5, .02), ida(5, .24), d, o); fila(ida(1, .5), ida(2, .1), d, o); fila(volta(8, .2), volta(5, .7), d, { ...o, prob: .7 }); fila(ida(5, .7), ida(7, .2), d, { ...o, prob: .6 }); }
   for (const [m, o] of pilha) for (const L of Object.values(o)) { const g = mergeGeometries(L); add(g, m, { cast: 1 }); L.forEach(x => x.dispose()); }
   await step(.65);
@@ -246,7 +248,7 @@ esquina(6, 7.6, ['R. PRES. ALFONSO', 'LOPES']); esquina(sCab + 24, 7.6, ['R. PRO
   portico(ida(0, .24), [['CORTE DO', 'CANTAGALO'], ['COPACABANA', '↑']]); portico(ida(3, .7), [['LEME', '↑'], ['TÚNEL NOVO', '←']]); portico(ida(5, .2), [['BOTAFOGO', '↑'], ['RIO SUL', '↑']]); portico(ida(6, .3), [['URCA', '→'], ['PÃO DE', 'AÇÚCAR →']]); portico(volta(6, .2), [['COPACABANA', '↑'], ['TÚNEL NOVO', '↑']]); portico(volta(1, .3), [['LAGOA', '↑'], ['IPANEMA', '←']]);
   { // Avenida Epitácio Pessoa: continua para os dois lados da Lagoa, mas interditada
     const yE = z => 3.975 + .14 * ss(0, 30, Math.abs(z - 246) - 26), plano3 = (x0, x1, m, dy, cor, U) => { for (const [a, b] of [[50, 246], [246, 620]]) { const n = Math.ceil((b - a) / 6), g = new THREE.PlaneGeometry(x1 - x0, b - a, 1, n).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (a + b) / 2), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { p.setY(i, yE(p.getZ(i)) + dy); u.setXY(i, U ? (p.getX(i) - x0) / U : u.getX(i), p.getZ(i) / (U || 12)); } if (cor) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(.98), 3)); add(g, m); } };
-    plano3(EPI - 5, EPI + 5, C.road, 0, 1); plano3(EPI - 9.5, EPI - 5, mMo, .16, 0, 3); plano3(EPI - 5.3, EPI - 4.9, guia, .165);
+    plano3(EPI - 5, EPI + 5, C.road, 0, 1); plano3(EPI - 9.5, EPI - 5, mMo, .16, 0, 3); plano3(EPI - 5.3, EPI - 4.9, guia, .165); plano3(EPI - 13.2, EPI - 10.4, liso(0x9c4a3c, { roughness: .9 }), .1); // ciclovia da Lagoa
     for (const [a, b] of [[60, 196], [300, 620]]) { const g = new THREE.BoxGeometry(4, .5, b - a), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (p.getX(i) + 2) / 3, p.getZ(i) / 3); add(g.translate(EPI + 7.2, 4.03, (a + b) / 2), mMo); }
     const verm = liso(0xd8352a, { roughness: .5 }), bra = liso(0xf4f2ec, { roughness: .5 }), lar = liso(0xf0641e, { roughness: .6 }), bloco = (g, m, x, z) => { bx(g, m, x, 0, z, 1.9, .28, .62); bx(g, m, x, .28, z, 1.84, .34, .4); bx(g, m, x, .62, z, 1.8, .34, .24); }, cone = (x, z) => { const y = yE(z); add(new THREE.BoxGeometry(.5, .05, .5).translate(x, y + .03, z), lar, { to: prop }); add(new THREE.ConeGeometry(.19, .75, 10).translate(x, y + .42, z), lar, { cast: 1, to: prop }); add(new THREE.CylinderGeometry(.09, .125, .16, 10).translate(x, y + .46, z), bra, { to: prop }); };
     let k = 0; for (let s = boca[0] + 1; s < boca[1]; s += 2.25, k++) bloco(quadro(s, 7.75), k % 2 ? bra : verm, 0, 0);
@@ -266,6 +268,8 @@ esquina(6, 7.6, ['R. PRES. ALFONSO', 'LOPES']); esquina(sCab + 24, 7.6, ['R. PRO
     const arv = (x, z, s, e) => { const v = R() < .5 ? 0 : 1; A[v].push(mat4(x, surf(x, z), z, s, R() * 6.3, s * (.9 + R() * .25))); AC[v].push(cor(e)); }, coq = (x, z, s, y = surf(x, z)) => K[R() * 2 | 0].push(mat4(x, y, z, s, R() * 6.3));
     for (let s = praiaA + 8; s < praiaB - 4; s += 13) { const [x, z, y] = V(s, 11.8); coq(x, z, .85 + R() * .25, y + .1); if (R() < .55) { const [a, , b] = areiaS(s + 5, 23 + R() * 6); coq(a, b, .8 + R() * .35); } }
     for (const [a, b, e] of [[-400, 428, 1.25], [-409, 434, .95], [-391, 434, .95], [-400, 438, .9], [-400, 416, .85]]) arv(a, b, e, 1); // rotatória da Alfonso Lopes
+    for (let i = 0, n = 0; i < 4000 && n < (q ? 230 : 110); i++) { const a = R() * 6.283, d = 40 + R() ** .8 * 85, x = -400 + Math.sin(a) * d, z = 428 - Math.cos(a) * d; if (demB(x, z) < 5 || tk.near(x, z).d < 14 || !cabe(x, z, 2)) continue; arv(x, z, .7 + R() * .6, .85); n++; } // mata do morro em volta
+    for (let z = 90; z < 600; z += 17 + R() * 9) arv(-637.5 - R() * 2, z, .7 + R() * .35, 1); // beira da Lagoa
     for (let s = volta(4, .8); s < volta(2, .3); s += 17) { const [x, z, y] = V(s, 8.2); arv(x, z, .62 + R() * .15, 1); }
     for (let s = 20; s < tk.L - 10; s += 15) { const [x, z] = V(s, 9); if (tunelS(s - 12) || tunelS(s + 12) || s > praiaA - 12 && s < praiaB + 8 || s > volta(4, .8) - 8 && s < volta(2, .3) + 8 || Math.abs(s - sBota) < 15 || Math.abs(s - sMon) < 12 || R() < .25) continue; if (tk.near(x, z).d > 8.4 - tk.nar(s) && !(s > boca[0] - 8 && s < boca[1] + 8) && Math.abs(s - sCab) > 9) arv(x, z, .7 + R() * .3, 1); }
     for (const [a, b] of [[40, 15], [66, 15], [40, -15], [66, -15]]) { const [x, z] = pr(a, b); coq(x, z, 1, yP + .2); }
