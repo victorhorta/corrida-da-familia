@@ -11,10 +11,12 @@ function lado(E, k) { // polígono deslocado k metros para a direita de quem per
 function retorno(a, b) { // laço no fim da rua, sempre pela esquerda
   const u = uni(a, b), r = [-u[1], u[0]]; return [[30, 29, 26], [78, 29, 28], [78, -29, 28], [30, -29, 26]].map(([f, d, R]) => [b[0] + u[0] * f + r[0] * d, b[1] + u[1] * f + r[1] * d, R]);
 }
+// Lagoa: a volta contorna e sobe a Alfonso Lopes; a largada fica na esquina dela, desce a Gastão Bahiana e entra no Corte do Cantagalo
+const OESTE = [[-634, 206, 30], [-634, 324, 32], [-428, 324, 26], [-428, 270, 26], [-592, 270, 24], [-592, 222, 24]];
 const V = [...EIXO].reverse(), n = EIXO.length;
-export const RIO = { sep: SEP, pts: [...lado(EIXO, SEP), ...retorno(EIXO[n - 2], EIXO[n - 1]), ...lado(V, SEP), ...retorno(EIXO[1], EIXO[0])], start: [-498, 217] };
+export const RIO = { sep: SEP, pts: [...lado(EIXO, SEP), ...retorno(EIXO[n - 2], EIXO[n - 1]), ...lado(V, SEP), ...OESTE], start: [-468, 270] };
 // túnel: trecho reto entre a Princesa Isabel e a Lauro Sodré
 const e = EIXO[5], h = EIXO[6], u = uni(e, h);
 export const TUNEL = { o: [e[0] + u[0] * 128, e[1] + u[1] * 128], u, r: [-u[1], u[0]], L: 134 };
-// perfil da rua: plano à beira-mar, subida e descida no Corte do Cantagalo
-export const pista = (x, z) => 4 + 12 * Math.exp(-((x + 370) ** 2 + (z - 200) ** 2) / 9000);
+// perfil da rua: plano à beira-mar, com o Corte do Cantagalo e a ladeira da Gastão Bahiana
+export const pista = (x, z) => 4 + 12 * Math.exp(-((x + 370) ** 2 + (z - 200) ** 2) / 9000) + 13 * Math.exp(-((x + 425) ** 2) / 11000 - (z - 300) ** 2 / 1700);
