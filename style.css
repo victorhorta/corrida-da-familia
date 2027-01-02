@@ -75,5 +75,5 @@ input{font:700 17px Saira,Arial,sans-serif;width:180px;height:46px;border:2px so
 #l-topo{position:absolute;left:calc(12px + var(--sl));top:calc(10px + var(--st));display:flex;gap:8px}#l-rap i{width:13px;height:13px;border-radius:50%;background:#77726b}#l-rap[aria-pressed=true] i{background:#35d46a}
 #l-pad{position:absolute;left:calc(22px + var(--sl));bottom:calc(20px + var(--sb));width:clamp(112px,36vmin,150px);aspect-ratio:1;border-radius:50%;background:rgba(22,19,15,.42);border:4px solid rgba(255,255,255,.85);display:grid;place-items:center;pointer-events:none}#l-pad i{width:46%;aspect-ratio:1;border-radius:50%;background:#fff}
 #l-alt{position:absolute;right:calc(20px + var(--sr));bottom:calc(20px + var(--sb));display:flex;flex-direction:column;gap:10px}#l-alt button{width:66px;height:66px;border-radius:50%;padding:0;touch-action:none}#l-alt svg{width:34px;height:34px}#l-desce svg{transform:rotate(180deg)}
-@media(max-width:350px){h1{white-space:normal}}
+@media(max-width:374px){h1{white-space:normal}}
 @media(max-width:620px) and (min-aspect-ratio:115/100){.pista{padding:2px 4px;gap:4px}.pista svg{width:18px;height:18px}.pista b{font-size:13px}}
