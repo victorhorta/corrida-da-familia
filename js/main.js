@@ -1,5 +1,6 @@
 // Jogo: menus, câmera, controles, HUD e laço principal
 import * as THREE from 'three';
+import { tempo } from './fogo.js';
 import { CARS, makeCar } from './cars.js';
 import { TRACKS, makeTrack } from './tracks.js';
 import { buildWorld } from './world.js';
@@ -57,7 +58,7 @@ async function loadWorld() {
   setCamMenu(); try { await renderer.compileAsync(world.scene, cam); } catch {} renderer.render(world.scene, cam);
   bar.style.width = '100%'; $('carregando').hidden = true; busy = false;
 }
-const colorOf = i => CARS[i].colors[(opt.color[CARS[i].id] ?? 0) % 5];
+const colorOf = i => CARS[i].colors[(opt.color[CARS[i].id] ?? 0) % 6];
 function showHero() { if (hero) { world.scene.remove(hero.group); hero.dispose(); } hero = makeCar(CARS[opt.car].id, colorOf(opt.car)); world.scene.add(hero.group); pose(hero, -6, 0); }
 function clearCars() { racers.forEach(r => { world?.scene.remove(r.car.group); r.car.dispose(); }); racers = []; race = null; }
 
@@ -71,13 +72,13 @@ $('pistas').onclick = async e => { const b = e.target.closest('button'); if (!b 
 function menuUI() {
   const c = CARS[opt.car]; $('carro-nome').textContent = c.name; $('carro-tipo').textContent = c.kind;
   $('barras').innerHTML = ['Velocidade', 'Arranque', 'Curva'].map((n, i) => `<div><span>${n}</span><i><u style="width:${c.stat[i] * 20}%"></u></i></div>`).join('');
-  $('cores').innerHTML = c.colors.map((k, i) => `<button style="--c:${k}" aria-label="Cor ${i + 1}" aria-pressed="${i === (opt.color[c.id] ?? 0)}" data-i="${i}"></button>`).join('');
+  $('cores').innerHTML = c.colors.map((k, i) => `<button style="--c:${k}" ${i === 5 ? 'class="doida" ' : ''}aria-label="${i === 5 ? 'Cor doida: ouro, fogo e neon' : 'Cor ' + (i + 1)}" aria-pressed="${i === (opt.color[c.id] ?? 0)}" data-i="${i}"></button>`).join('');
   document.querySelectorAll('.pista').forEach((b, i) => b.setAttribute('aria-pressed', i === opt.track));
   $('resumo').textContent = `${voltas()} ${voltas() > 1 ? 'voltas' : 'volta'}, ${opt.rivals + 1} carros, ${{ facil: 'fácil', medio: 'médio', dificil: 'difícil' }[opt.level]}`;
 }
 const swap = k => { if (busy || state !== 'menu') return; snd.initAudio(); snd.click(); opt.car = (opt.car + k + CARS.length) % CARS.length; save(); menuUI(); showHero(); };
 $('ant').onclick = () => swap(-1); $('prox').onclick = () => swap(1);
-$('cores').onclick = e => { const b = e.target.closest('button'); if (!b) return; snd.initAudio(); snd.click(); opt.color[CARS[opt.car].id] = +b.dataset.i; save(); menuUI(); hero.setColor(colorOf(opt.car)); };
+$('cores').onclick = e => { const b = e.target.closest('button'); if (!b) return; snd.initAudio(); snd.click(); opt.color[CARS[opt.car].id] = +b.dataset.i; save(); menuUI(); showHero(); acel = 1.2; };
 function setCamMenu() {
   cam.up.set(0, 1, 0);
   const g = hero.group.position, h = world.track.at(-6, P).h, wide = vw / vh > 1.15, big = Math.max(0, hero.spec.h - 1.9), r = (wide ? 6.9 : 11.5) + big * 3.4; orbit += calm ? 0 : .0016;
@@ -201,7 +202,7 @@ async function correCopa() { // carrega a pista da vez e larga
   $('copa').hidden = true; if (!cena) snd.click(); if (acabou(copa)) return mostraTabela(); opt.track = copa.pistas[copa.i]; save(); if (world.id !== opt.track || world.q !== Q()) { $('tabela').hidden = true; await loadWorld(); } start(); say(`Corrida ${copa.i + 1} de ${copa.pistas.length}`);
 }
 $('copa-ok').onclick = () => { if (busy) return; full(false); const d = opt.copaDef, cor = colorOf(opt.car), usa = [cor], rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), dist = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i])), L = CARS.map((c, i) => i).filter(i => i !== opt.car).sort(() => Math.random() - .5), P = [];
-  for (let i = 0; i < d.rivals; i++) { const c = CARS[L[i]], k = c.colors.map(x => [Math.min(...usa.map(y => dist(x, y))), x]).sort((a, b) => b[0] - a[0])[0][1]; usa.push(k); P.push({ name: NAMES[i], car: L[i], color: k }); } P.push({ me: true, name: opt.name, car: opt.car, color: cor });
+  for (let i = 0; i < d.rivals; i++) { const c = CARS[L[i]], k = c.colors.slice(0, 5).map(x => [Math.min(...usa.map(y => dist(x, y))), x]).sort((a, b) => b[0] - a[0])[0][1]; usa.push(k); P.push({ name: NAMES[i], car: L[i], color: k }); } P.push({ me: true, name: opt.name, car: opt.car, color: cor });
   copa = novaCopa(P, TRACKS.map((t, i) => i), d); guarda(); correCopa(); };
 $('copa-c').onclick = () => { if (busy || !opt.copa) return; full(false); copa = opt.copa; correCopa(); };
 const piloto = (p, n) => ({ name: p.me ? opt.name : p.name, spec: CARS[p.car], color: p.color, me: p.me, n });
@@ -279,12 +280,12 @@ function camLoop(me, D, H, tall) {
   const ponto = (q, h, o) => { const p = tk.at(q, PA), c = Math.cos(p.p), v = Math.sin(p.p), d = me.d * .8; return o.set(p.x - Math.cos(p.h) * d - Math.sin(p.h) * v * h, p.y + c * h, p.z + Math.sin(p.h) * d - Math.cos(p.h) * v * h); };
   cam.position.lerp(ponto(me.s - D, H, pa), w); look.lerp(ponto(me.s + .4, tall ? 1.2 : .7, pa), w); const q = tk.at(me.s - D * .4, PA), v = Math.sin(q.p); cam.up.lerp(pb.set(-Math.sin(q.h) * v, Math.cos(q.p), -Math.cos(q.h) * v), w).normalize();
 }
-let noLoop = false;
+let noLoop = false, acel = 1;
 function frameRace(dt) {
   inp.steer = (held('dir') ? 1 : 0) - (held('esq') ? 1 : 0); inp.gas = held('gas'); inp.brake = held('freio');
   if (cd > 0) { const b = Math.ceil(cd - .0); cd -= dt; const a = Math.ceil(cd); if (a !== b && a < 4 && a > 0) { $('luzes').dataset.n = 4 - a; snd.beep(false); say(String(a), 'num'); } if (cd <= 0) { race.go = true; $('luzes').dataset.n = 4; snd.beep(true); snd.shout('letsgo', 0, true); say('Já!', 'num go'); setTimeout(() => $('luzes').hidden = true, 900); } }
   const n = Math.max(1, Math.ceil(dt * 75)); for (let i = 0; i < n; i++) race.step(dt / n, inp);
-  for (const c of race.cars) { const lat = c.yaw * c.v, tp = clamp(((c.pv ?? c.v) - c.v) / dt * .0022, -.03, .04); c.pv = c.v; c.roll = lerp(c.roll, clamp(-lat * .0011, -.055, .055), Math.min(1, dt * 7)); c.pitch = lerp(c.pitch, tp, Math.min(1, dt * 5)); const jit = c.dirt ? (Math.random() - .5) * .03 * c.dirt : 0;
+  for (const c of race.cars) { const lat = c.yaw * c.v, tp = clamp(((c.pv ?? c.v) - c.v) / dt * .0022, -.03, .04); c.pv = c.v; c.roll = lerp(c.roll, clamp(-lat * .0011, -.055, .055), Math.min(1, dt * 7)); { const ac = (c.v - (c.pa ?? c.v)) / dt; c.pa = c.v; c.ac = lerp(c.ac || 0, ac, Math.min(1, dt * 12)); c.car.acelera(!race.go && c.me && cd < 3 ? (Math.sin(time * 9) > .2 ? .8 : .1) : c.ac > .5 ? clamp(.45 + c.ac / 16, 0, 1) : 0, dt); } c.pitch = lerp(c.pitch, tp, Math.min(1, dt * 5)); const jit = c.dirt ? (Math.random() - .5) * .03 * c.dirt : 0;
     pose(c.car, c.s, c.d, c.a + c.wob + clamp(c.yaw, -1, 1) * .05, c.roll + jit + clamp(c.kick * .016, -.09, .09), c.pitch); c.car.body.position.y = jit; for (const w of c.car.wheels) { w.spin.rotation.x = (w.spin.rotation.x + c.v / c.spec.R * dt) % 6.2832; if (w.front) w.st.rotation.y = -c.steer * .32; } if (c.dirt > .15 && Math.random() < dt * 26) puff(c, 0); else if (c.slip > .1 && Math.random() < dt * 20) puff(c, 1); }
   // câmera atrás do carro
   const me = race.me, g = me.car.group.position, h = world.track.at(me.s, P).h - me.a * .55, tall = vh > vw, u = me.v / race.lv.v, near = opt.cam === 'perto'; if (camYaw === null) camYaw = h; let dy = h - camYaw; while (dy > Math.PI) dy -= 6.2832; while (dy < -Math.PI) dy += 6.2832; camYaw += dy * Math.min(1, dt * 7);
@@ -302,12 +303,12 @@ function frameRace(dt) {
 let ft = 16, slow = 0; function adapt(dt) { ft = lerp(ft, dt * 1000, .05); if (opt.quality !== 'auto' || state !== 'race' && state !== 'livre') return; slow += dt; if (slow < 1.2) return; slow = 0; if (ft > 23 && dpr > .7) dpr = Math.max(.7, dpr * .86); else if (ft > 30 && renderer.shadowMap.enabled && dpr <= .7) { renderer.shadowMap.enabled = false; world.sun.castShadow = false; } else if (ft < 17.4 && dpr < dprMax) dpr = Math.min(dprMax, dpr * 1.06); else return; renderer.setPixelRatio(dpr); renderer.setSize(vw, vh, false); }
 function loop(now) {
   requestAnimationFrame(loop); if (!world || busy) { clock = now; return; } const dt = clock ? Math.min(.1, (now - clock) / 1000) : .016; clock = now; if (dt <= 0) return; if (state === 'pausa') return;
-  time += dt; if (cena) { frameCena(dt); renderer.render(cena.scene, cam); return; } 
-  if (state === 'livre') frameLivre(dt); else if (race) frameRace(dt); else if (hero) setCamMenu();
+  time += dt; tempo.value = time % 600; if (cena) { frameCena(dt); renderer.render(cena.scene, cam); return; } 
+  if (state === 'livre') frameLivre(dt); else if (race) frameRace(dt); else if (hero) { setCamMenu(); acel -= dt; if (acel < -6) acel = 1.1; hero.acelera(acel > 0 ? .9 : 0, dt); } // no menu ele dá umas aceleradas
   for (const d of dust) if (d.l > 0) { d.l -= dt * 1.5; d.s.position.addScaledVector(d.v, dt); if (d.k === 2) { d.v.y -= 12 * dt; d.s.material.opacity = 1; } else { d.s.scale.addScalar(dt * 3); d.s.material.opacity = Math.max(0, d.l) * .5; } if (d.l <= 0) d.s.visible = false; }
   world.update(time, state === 'livre' ? foco : (race ? race.me.car : hero).group.position); renderer.render(world.scene, cam); adapt(dt);
 }
-window.corrida = { cam, lv, get state() { return state; }, get race() { return race; }, get world() { return world; }, get copa() { return copa; }, get cena() { return cena; }, verPodio(t) { const c = cenaPodio(world.q, t.map(([i, k, name]) => ({ spec: CARS[i], color: CARS[i].colors[k], name, n: i + 1 })), TRACKS[opt.track], world); c.top = []; if (hero) hero.group.visible = false; cena = c; return c; }, renderer, opt, snd };
+window.corrida = { tempo, cam, lv, get state() { return state; }, get race() { return race; }, get world() { return world; }, get copa() { return copa; }, get cena() { return cena; }, verPodio(t) { const c = cenaPodio(world.q, t.map(([i, k, name]) => ({ spec: CARS[i], color: CARS[i].colors[k], name, n: i + 1 })), TRACKS[opt.track], world); c.top = []; if (hero) hero.group.visible = false; cena = c; return c; }, renderer, opt, snd };
 snd.setSound(opt.sound); snd.setMusic(opt.music); snd.setVoice(opt.voice); snd.music(TRACKS[opt.track].musica || TRACKS[opt.track].id, .25); menuUI(); applyOpts();
 await Promise.race([document.fonts?.load?.('900 40px Saira') ?? 0, new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 await loadWorld(); screen('menu'); requestAnimationFrame(loop);

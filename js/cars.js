@@ -2,7 +2,8 @@
 // com vidros, faróis, grade e frisos projetados por cima dela.
 import * as THREE from 'three';
 import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
-import { SPECS } from './specs.js';
+import { SPECS, DOIDA } from './specs.js';
+import { escape, pinturaDoida, enfeites } from './fogo.js';
 
 // ---------- atlas de materiais: cores lisas + desenhos (faróis, lanternas, grades, vidros, placa, pneu) ----------
 const SW = { // cor, rugosidade, metal, brilho próprio
@@ -359,7 +360,7 @@ const SPEC = {
         for (const w of [1.36, -1.3]) { const t = new THREE.TorusGeometry(.5, .035, 6, 22, Math.PI * 1.06); t.rotateZ(-.03 * Math.PI); t.rotateY(Math.PI / 2); t.scale(1.6, 1, 1); t.translate(s * .965, .4, w); A.D.push(clean(sw(t, 'plastic'))); } });
       // estepe
       const e = wheel(.35, .2, { spokes: 5 }); e.rotateY(Math.PI / 2); e.translate(0, 1.02, -2.27); A.D.push(clean(e));
-      mirrors(A, .88, 1.22, .66, 1.15); plates(A, .58, .6);
+      A.D.push(cyl(.04, .04, .24, .55, .36, -2.15, 'chrome', 'z'), cyl(.032, .032, .242, .55, .36, -2.155, 'gap', 'z')); mirrors(A, .88, 1.22, .66, 1.15); plates(A, .58, .6);
     } }),
   touro: () => roadCar({
     z0: -2.6, z1: 2.5, zf: 1.62, zr: -1.56, R: .42, Ra: .495, floor: .32, flare: .06, n: 4, tuck: .04, NZ: 54,
@@ -393,7 +394,7 @@ const SPEC = {
       for (const z of [.4, -.44]) A.side(q4(z - .09, z + .09, 1.03, 1.065), { mat: 'chrome', nu: 3, nv: 1, off: .025 });
       pair(s => { A.D.push(cyl(.05, .05, 1.9, s * .98, .44, .1, 'chrome', 'z'));
         for (const w of [1.62, -1.56]) { const t = new THREE.TorusGeometry(.525, .04, 6, 22, Math.PI * 1.06); t.rotateZ(-.03 * Math.PI); t.rotateY(Math.PI / 2); t.scale(1.8, 1, 1); t.translate(s * .995, .42, w); A.D.push(clean(sw(t, 'plastic'))); } });
-      mirrors(A, .9, 1.3, .9, 1.25); plates(A, 0, .8);
+      pair(s => A.D.push(cyl(.05, .05, .3, s * .56, .4, -2.57, 'chrome', 'z'), cyl(.04, .04, .302, s * .56, .4, -2.575, 'gap', 'z'))); mirrors(A, .9, 1.3, .9, 1.25); plates(A, 0, .8);
     } }),
   joaninha: () => roadCar({
     z0: -2.0, z1: 2.0, zf: 1.24, zr: -1.18, R: .33, Ra: .385, floor: .2, flare: .17, n: 2.05, tuck: .05,
@@ -549,7 +550,7 @@ function blob() {
 // monta um carro; frente = +Z
 export function makeCar(id, color, fancy = true) {
   const c = CARS.find(c => c.id === id), p = parts(id), g = new THREE.Group(), body = new THREE.Group();
-  const paint = fancy ? new THREE.MeshPhysicalMaterial({ color, side: THREE.DoubleSide, metalness: .45, roughness: .34, clearcoat: 1, clearcoatRoughness: .03 })
+  const doida = color === DOIDA, paint = doida ? pinturaDoida(id, c) : fancy ? new THREE.MeshPhysicalMaterial({ color, side: THREE.DoubleSide, metalness: .45, roughness: .34, clearcoat: 1, clearcoatRoughness: .03 })
     : new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, metalness: .3, roughness: .22 });
   const m = new THREE.Mesh(p.paint, paint), d = new THREE.Mesh(p.detail, detailMaterial());
   m.castShadow = d.castShadow = true; body.add(m, d); g.add(body);
@@ -557,5 +558,6 @@ export function makeCar(id, color, fancy = true) {
   c.w.forEach((w, i) => { for (const s of [1, -1]) { const st = new THREE.Group(), me = new THREE.Mesh(p.wheels[i], detailMaterial()); if (s < 0) me.rotation.y = Math.PI; me.castShadow = !!c.rim.lugs || id === "raio"; const spin = new THREE.Group(); spin.add(me); st.add(spin); st.position.set(s * w[0], c.R, w[1]); g.add(st); wheels.push({ st, spin, front: i === 0 }); } });
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(c.wid + .8, c.len + 1), new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, color: 0, polygonOffset: true, polygonOffsetFactor: -2 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = .03; sh.renderOrder = 1; g.add(sh);
-  return { group: g, body, wheels, paint, spec: c, setColor: v => paint.color.set(v), dispose() { paint.dispose(); sh.geometry.dispose(); sh.material.dispose(); } };
+  const fogo = escape(id); body.add(fogo); const enf = doida && enfeites(id, c, wheels); if (enf) g.add(enf.g);
+  return { group: g, body, wheels, paint, spec: c, acelera: (f, dt) => { fogo.forca(f, dt); if (enf) enf.anda(); }, setColor: v => paint.color.set(v), dispose() { fogo.fim(); if (enf) enf.fim(); paint.dispose(); sh.geometry.dispose(); sh.material.dispose(); } };
 }

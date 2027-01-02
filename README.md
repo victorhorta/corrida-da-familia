@@ -60,6 +60,7 @@ Botão **Campeonato** na tela inicial: cinco corridas (uma por pista) com os mes
 
 - Pontos por corrida: 15, 12, 10, 8, 7, 6, 5, 4. No empate vale quem tem mais vitórias, depois a última corrida.
 - Na corrida simples também há câmera aérea e pódio antes do resultado.
+- Fogo no escapamento quando o carro acelera, e uma sexta cor "doida" em todos: ouro metálico em chamas, adesivos e neon (`js/fogo.js`).
 - O vencedor comemora com capoeira (ginga, meia-lua e aú), tatsumaki e boquinha da garrafa.
 - Depois de cada chegada: câmera aérea, resultado, pódio em 3D montado dentro da própria pista (areia de Copacabana, Basílica de Poços, looping da Neon...) e classificação parcial. No fim, a tela do carro com o piloto.
 - O andamento fica salvo no aparelho: dá para sair e continuar depois.
