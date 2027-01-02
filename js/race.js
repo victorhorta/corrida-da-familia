@@ -12,7 +12,7 @@ export class Race {
     Object.assign(this, { tk, cars: racers, opt, on, t: 0, go: false, L: tk.L, goal: tk.L * opt.laps, lv: LEVEL[opt.level] });
     const n = racers.length;
     racers.forEach((c, i) => { // o jogador é sempre o último do grid
-      Object.assign(c, { s: -5 - i * 7.5, d: (i % 2 ? 1 : -1) * tk.hw * .4, a: 0, v: 0, steer: 0, yaw: 0, dirt: 0, slip: 0, hit: 0, end: null, lane: 0, laneT: 0, kick: 0, wob: 0, wv: 0, lapN: 0 });
+      Object.assign(c, { s: -5 - i * 7.5, d: (i % 2 ? 1 : -1) * (tk.hw - tk.nar(-5 - i * 7.5)) * .4, a: 0, v: 0, steer: 0, yaw: 0, dirt: 0, slip: 0, hit: 0, end: null, lane: 0, laneT: 0, kick: 0, wob: 0, wv: 0, lapN: 0 });
       c.f = this.lv.ai[0] + (this.lv.ai[1] - this.lv.ai[0]) * (1 - i / Math.max(1, n - 2)); c.lane = c.d;
     });
     this.me = racers.find(c => c.me); this.p = {};
@@ -20,13 +20,13 @@ export class Race {
   rank() { return [...this.cars].sort((a, b) => (a.end ?? 1e9) - (b.end ?? 1e9) || b.s - a.s); }
   curveV(s, v, grip) { let k = 0; for (let i = 0; i < 5; i++) k = Math.max(k, Math.abs(this.tk.at(s + i * v * .22, this.p).k)); return Math.sqrt(31 * grip / Math.max(k, 1e-4)); }
   drive(c, dt) { // piloto automático (adversários e volta de chegada)
-    const tk = this.tk, me = this.me, k = tk.at(c.s + c.v * .5, this.p).k;
-    c.laneT -= dt; if (c.laneT < 0) { c.laneT = 2 + Math.random() * 3; c.off = (Math.random() - .5) * tk.hw * .9; }
-    let lane = (c.off || 0) + clamp(k * 60, -1, 1) * tk.hw * .4, block = 1e9;
+    const tk = this.tk, me = this.me, k = tk.at(c.s + c.v * .5, this.p).k, hw = tk.hw - tk.nar(c.s + c.v * .4);
+    c.laneT -= dt; if (c.laneT < 0) { c.laneT = 2 + Math.random() * 3; c.off = (Math.random() - .5) * hw * .9; }
+    let lane = (c.off || 0) + clamp(k * 60, -1, 1) * hw * .4, block = 1e9;
     for (const o of this.cars) if (o !== c) { const g = o.s - c.s; if (g > 0 && g < 16 + (c.v - o.v) * 1.2 && Math.abs(o.d - c.d) < 2.5) { lane = o.d + (o.d > 0 ? -1 : 1) * 3.6; if (g < 7 && Math.abs(o.d - c.d) < (o.spec.wid + c.spec.wid) / 2 + .1) block = o.v * .98; } }
     // não fecha quem está do lado
     for (const o of this.cars) if (o !== c && Math.abs(o.s - c.s) < (o.spec.len + c.spec.len) / 2 + 1.5) { const gap = (o.spec.wid + c.spec.wid) / 2 + .35; if (o.d > c.d) lane = Math.min(lane, o.d - gap); else lane = Math.max(lane, o.d + gap); }
-    lane = clamp(lane, -tk.hw + 1.8, tk.hw - 1.8); c.lane += clamp(lane - c.lane, -4 * dt, 4 * dt);
+    lane = clamp(lane, -hw + 1.8, hw - 1.8); c.lane += clamp(lane - c.lane, -4 * dt, 4 * dt);
     let f = c.me ? .6 : c.f; if (!c.me) { const g = c.s - me.s; f *= g > 0 ? 1 - this.lv.back * clamp(g / 110, 0, 1) : 1 + this.lv.push * clamp(-g / 90, 0, 1); }
     return { want: clamp((c.lane - c.d) * .09, -.2, .2), v: Math.min(this.lv.v * f * c.spec.vmax, this.curveV(c.s, c.v, c.spec.grip), block) };
   }
@@ -34,7 +34,7 @@ export class Race {
     const tk = this.tk, lv = this.lv; if (this.go) this.t += dt;
     for (const c of this.cars) {
       const sp = c.spec, auto = !c.me || c.end !== null, p = tk.at(c.s, this.p), k = p.k, acc = 15 * sp.acc; let vt, want = 0, st = 0;
-      const off = Math.max(0, Math.abs(c.d) - tk.hw - .2);
+      const na = tk.nar(c.s), hw = tk.hw - na, off = Math.max(0, Math.abs(c.d) - hw - .2);
       if (auto) { const r = this.drive(c, dt); vt = r.v; want = r.want; st = clamp(want * 4 + k * 22, -1, 1); }
       else {
         st = input.steer; const gas = this.opt.auto || input.gas; vt = gas ? lv.v * sp.vmax : 0;
@@ -46,13 +46,13 @@ export class Race {
       const u = c.v / lv.v, dsdt = c.v * Math.cos(c.a) / Math.max(.5, 1 - k * c.d); c.steer += (st - c.steer) * Math.min(1, dt * 9);
       const help = auto ? 'muita' : this.opt.help;
       if (help === 'muita') { // o carro já faz a curva; o botão escolhe o lado
-        if (!auto) { want = c.steer * .25; const room = tk.hw + .6 - Math.abs(c.d); if (c.d * want > 0) want *= clamp(room / 2.2, 0, 1); if (room < 0) want -= Math.sign(c.d) * .1; }
+        if (!auto) { want = c.steer * .25; const room = hw + .6 - Math.abs(c.d); if (c.d * want > 0) want *= clamp(room / 2.2, 0, 1); if (room < 0) want -= Math.sign(c.d) * .1; }
         c.a += (want - c.a) * Math.min(1, dt * 6.5); c.yaw = k * c.v + (want - c.a) * 3;
       } else { const grip = Math.min(1.25, 42 * sp.grip / Math.max(c.v, 6)), base = help === 'pouca' ? .8 : 0; c.yaw = c.steer * grip * Math.min(1, c.v / 7) * (help === 'pouca' ? .62 : 1);
         c.a += (c.yaw - k * dsdt * (1 - base)) * dt; if (Math.abs(st) < .1) c.a -= c.a * Math.min(1, dt * (help === 'pouca' ? 2.6 : .7)); c.yaw += k * c.v * base; }
       c.a = clamp(c.a, -.75, .75);
       c.s += dsdt * dt; c.d += (c.v * Math.sin(c.a) + c.kick) * dt; c.kick *= Math.exp(-4.5 * dt); c.wv += (-70 * c.wob - 8 * c.wv) * dt; c.wob = clamp(c.wob + c.wv * dt, -.4, .4); c.dirt = off > 0 ? Math.min(1, u * 1.6) : 0; c.slip = Math.max(0, Math.abs(c.yaw) * c.v / 42 - .72);
-      const W = tk.wall; if (Math.abs(c.d) > W) { const s = Math.sign(c.d), into = Math.max(0, c.a * s); c.d = W * s; if (c.kick * s > 0) c.kick *= -.35; if (into > .02) { if (c.me && c.hit <= 0) this.on.bump(.25 + into * u, c, null); c.v *= 1 - Math.min(.35, into * .8); c.a = -s * Math.min(.14, into * .4); c.hit = .35; } }
+      const W = tk.wall - na; if (Math.abs(c.d) > W) { const s = Math.sign(c.d), into = Math.max(0, c.a * s); c.d = W * s; if (c.kick * s > 0) c.kick *= -.35; if (into > .02) { if (c.me && c.hit <= 0) this.on.bump(.25 + into * u, c, null); c.v *= 1 - Math.min(.35, into * .8); c.a = -s * Math.min(.14, into * .4); c.hit = .35; } }
       c.hit -= dt;
     }
     // várias passagens para resolver engavetamentos
@@ -78,7 +78,7 @@ export class Race {
   }
   collide(a, b, first) {
     const h = this.overlap(a, b); if (!h) return false;
-    const { nx, ny } = h, ia = 1 / a.spec.mass, ib = 1 / b.spec.mass, I = ia + ib, W = this.tk.wall, push = h.o + .004;
+    const { nx, ny } = h, ia = 1 / a.spec.mass, ib = 1 / b.spec.mass, I = ia + ib, W = this.tk.wall - this.tk.nar(a.s), push = h.o + .004;
     a.s -= nx * push * ia / I / h.sc; b.s += nx * push * ib / I / h.sc; a.d -= ny * push * ia / I; b.d += ny * push * ib / I;
     for (const [c, o] of [[a, b], [b, a]]) if (Math.abs(c.d) > W) { const e = c.d - Math.sign(c.d) * W; c.d -= e; o.d -= e; } // encostado na mureta: o outro cede
     // impulso

@@ -13,7 +13,7 @@ export const TRACKS = [
     pts: [[-180, -160, 42], [-180, 160, 42], [-20, 160, 45], [-20, 55, 45], [110, 55, 45], [110, 175, 42], [215, 175, 42], [215, -160, 48], [70, -160, 45], [40, -75, 48], [-60, -75, 48], [-80, -160, 45]],
     hills: [] },
   { id: 'pocos', name: 'Poços de Caldas', sub: 'Ruas de verdade: Basílica e Rua Assis', hw: 6, wall: 7.1, laps: 2, base: 0, musica: 'serra', pts: POCOS.pts, start: POCOS.start, hills: [] },
-  { id: 'rio', name: 'Rio de Janeiro', sub: 'Cantagalo, Copacabana e Urca', hw: 6, wall: 6.9, max: 1, base: 4, musica: 'praia', pts: RIO.pts, start: RIO.start, hills: [] },
+  { id: 'rio', name: 'Rio de Janeiro', sub: 'Cantagalo, Copacabana e Urca', hw: 6, wall: 6.9, max: 1, base: 4, musica: 'praia', pts: RIO.pts, start: RIO.start, nar: RIO.nar, hills: [] },
 ];
 
 export function makeTrack(def, dem) {
@@ -52,6 +52,9 @@ export function makeTrack(def, dem) {
   const k0 = []; for (let i = 0; i < N; i++) k0[i] = -wrap(H[(i + 1) % N] - H[(i + N - 1) % N]) / (2 * ds); // >0 = curva à direita
   for (let i = 0; i < N; i++) { let s = 0; for (let j = -2; j <= 2; j++) s += k0[(i + j + N) % N]; K[i] = s / 5; }
   const mod = s => ((s % L) + L) % L;
+  // trechos mais estreitos: quanto falta na meia largura e posição lateral corrigida
+  const NA = def.nar ? q.map(p => def.nar(p[0], p[1])) : null; if (NA) for (let k = 0; k < 6; k++) { const o = [...NA]; for (let i = 0; i < N; i++) NA[i] = (o[(i + N - 1) % N] + 2 * o[i] + o[(i + 1) % N]) / 4; }
+  const nar = s => { if (!NA) return 0; const f = mod(s) / ds, i = Math.floor(f) % N; return NA[i] + (NA[(i + 1) % N] - NA[i]) * (f - Math.floor(f)); }, lat = (d, n) => n ? Math.abs(d) <= def.hw ? d * (1 - n / def.hw) : d - Math.sign(d) * n : d;
   const at = (s, out = {}) => { // posição na linha central
     const f = mod(s) / ds, i = Math.floor(f) % N, j = (i + 1) % N, t = f - Math.floor(f);
     out.x = X[i] + (X[j] - X[i]) * t; out.y = Y[i] + (Y[j] - Y[i]) * t; out.z = Z[i] + (Z[j] - Z[i]) * t;
@@ -61,5 +64,5 @@ export function makeTrack(def, dem) {
     for (let j = -2; j <= 2; j++) { const i = (k + j + N) % N, d = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (d < b) { b = d; k = i; } } return { d: Math.sqrt(b), i: k, y: Y[k] }; };
   const inside = (x, z) => { let c = false; for (let i = 0, j = N - 1; i < N; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) c = !c; return c; };
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < N; i++) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); z0 = Math.min(z0, Z[i]); z1 = Math.max(z1, Z[i]); }
-  return { def, N, L, ds, X, Y, Z, H, K, hw: def.hw, wall: def.wall || def.hw + 5, at, near, inside, mod, box: [x0, x1, z0, z1] };
+  return { def, N, L, ds, X, Y, Z, H, K, hw: def.hw, wall: def.wall || def.hw + 5, at, near, inside, mod, NA, nar, lat, box: [x0, x1, z0, z1] };
 }
