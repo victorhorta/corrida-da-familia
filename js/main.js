@@ -180,7 +180,7 @@ function aerea() { // começa sozinha depois da chegada; toque ou tempo levam ao
 const posAerea = () => copa ? results() : podio(); // no campeonato os pontos vêm antes do pódio
 let aereaT = 0, cena = null, plano = -1;
 const legenda = (t, s, l = 0) => { $('leg-t').textContent = t; $('leg-s').textContent = s; const e = $('leg'); e.dataset.l = l; e.className = ''; void e.offsetWidth; e.className = 'entra'; }, botoes = (a, b) => { $('cena-1').textContent = a; $('cena-2').hidden = !b; if (b) $('cena-2').textContent = b; };
-function abreCena(c, s) { cena?.dispose(); cena = c; plano = -1; renderer.toneMappingExposure = c.exp; cam.clearViewOffset(); snd.quiet(); snd.fade(1); cena.P.onBate = k => k === 'bravo' ? snd.pisao() : snd.pulo(); $('fim').hidden = $('tabela').hidden = true; screen(s); }
+function abreCena(c, s) { cena?.dispose(); cena = c; plano = -1; renderer.toneMappingExposure = c.exp; cam.clearViewOffset(); snd.quiet(); snd.fade(1); cena.P.onBate = k => snd[k](); $('fim').hidden = $('tabela').hidden = true; screen(s); }
 function fechaCena() { if (!cena) return; cena.dispose(); cena = null; world.setExposure(renderer); }
 function frameCena(dt) {
   cena.update(dt, cam, vw / vh); if (state === 'podio' && cena.plano !== plano) { plano = cena.plano; const c = cena.top[plano]; legenda(`${plano + 1}º lugar: ${c.name}`, c.spec.name + (copa ? `, +${PONTOS[plano]} pontos` : ''), plano + 1); snd.trofeu(plano); if (!plano) { snd.torcida(.75); snd.shout(c.me ? 'youwin' : 'awesome', 0, true); } }

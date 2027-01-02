@@ -75,14 +75,39 @@ function pintura(cor) { const [c, x] = canvas(512, 256), cl = lum(cor) > .55, s 
 
 // ---------- poses ----------
 // hip = deslocamento do quadril; hr/tr/cr = giros do quadril, tronco e cabeça; L/R = mãos (a partir do peito); fL/fR = pés; y = altura do salto; g = giro do corpo
-const POSE = { hip: [0, 0, 0], hr: [0, 0, 0], tr: [0, 0, 0], cr: [0, 0, 0], L: [.26, -.33, .08], R: [-.26, -.33, .08], fL: [.12, 0, .02], fR: [-.12, 0, 0], y: 0, g: 0 };
+const POSE = { hip: [0, 0, 0], hr: [0, 0, 0], tr: [0, 0, 0], cr: [0, 0, 0], L: [.26, -.33, .08], R: [-.26, -.33, .08], fL: [.12, 0, .02], fR: [-.12, 0, 0], y: 0, g: 0, r: 0, x: 0, z: 0, gar: 0, vento: 0, ch: 0 }; // g gira, r tomba de lado, gar = garrafa no chão, vento = rastro do giro, ch = troféu no chão
 const pose = o => ({ ...POSE, ...o }), junta = (a, b, t) => { const o = {}; for (const k in POSE) o[k] = Array.isArray(POSE[k]) ? a[k].map((v, i) => mix(v, b[k][i], t)) : mix(a[k], b[k], t); return o; };
 const S = Math.sin, AB2 = Math.abs;
+const PI2 = Math.PI * 2, rampa = (v, a, b) => suave(clamp((v - a) / (b - a), 0, 1)), quadros = (K, v) => { let i = 0; while (i < K.length - 2 && v > K[i + 1][0]) i++; return junta(K[i][1], K[i + 1][1], rampa(v, K[i][0], K[i + 1][0])); };
+// encadeia trechos [duração, movimento], emendando o começo de cada um no fim do anterior
+const total = L => L.reduce((a, l) => a + l[0], 0), emenda = (L, u) => { u %= total(L); let i = 0; while (i < L.length - 1 && u >= L[i][0]) u -= L[i++][0]; const o = L[i][1](u); if (u > .3) return o; const a = L[(i + L.length - 1) % L.length]; return junta(a[1](a[0]), o, suave(u / .3)); };
+const acima = b => pose({ L: [.105, .7 + b, .1], R: [-.105, .7 + b, .1], fL: [.15, 0, .02], fR: [-.15, 0, 0] });
+function capoeira(v) { // ginga, meia-lua de compasso e aú
+  const meio = pose({ hip: [0, -.2, 0], tr: [.28, 0, 0], cr: [-.2, 0, 0], L: [.3, .02, .28], R: [-.3, .02, .28], fL: [.27, 0, .06], fR: [-.27, 0, .06] }), ginga = w => { const k = S(w), e = k > 0 ? 1 : -1, A = e > 0 ? pose({ hip: [.1, -.27, -.1], tr: [.42, .4, 0], cr: [-.3, -.35, 0], R: [-.02, .17, .36], L: [.46, -.08, -.12], fL: [.25, 0, .16], fR: [-.14, .05, -.52] }) : pose({ hip: [-.1, -.27, -.1], tr: [.42, -.4, 0], cr: [-.3, .35, 0], L: [.02, .17, .36], R: [-.46, -.08, -.12], fR: [-.25, 0, .16], fL: [.14, .05, -.52] }); return junta(meio, A, suave(AB2(k))); };
+  if (v < 3.2) return ginga(v * PI2 / 1.6);
+  if (v < 4.7) { const u = v - 3.2, lua = pose({ hip: [0, -.27, -.05], hr: [.75, 0, 0], tr: [1.0, 0, 0], cr: [-.5, 0, 0], L: [.2, .42, .2], R: [-.2, .42, .2], fL: [.1, 0, .02], fR: [-.14, .86, -.78] }), o = junta(meio, lua, rampa(u, 0, .4) * (1 - rampa(u, 1.1, 1.5))); o.g = -PI2 * rampa(u, .12, 1.3); if (u >= 1.3) o.g = 0; o.x = -.5 * rampa(u, .2, 1.4); return o; }
+  const u = v - 4.7, a = rampa(u, .2, 1.25), ab = S(Math.PI * clamp((u - .1) / 1.25, 0, 1)) ** .6, o = junta(meio, pose({ L: [.33, .66, .02], R: [-.33, .66, .02], fL: [.58, .3, 0], fR: [-.58, .3, 0] }), ab); o.x = -.5 + a; o.r = a < 1 ? -PI2 * a : 0;
+  if (o.r) { const c = Math.cos(o.r), s = S(o.r), m = Math.min(...[[o.fL[0], o.fL[1]], [o.fR[0], o.fR[1]], [o.L[0], 1.38 + o.L[1]], [o.R[0], 1.38 + o.R[1]]].map(([x, y]) => EIXO + (y - EIXO) * c + x * s)); o.y = -m * ab; } return o; // sempre com a mão ou o pé encostado no chão
+}
+function tatsumaki(v) { // chute giratório no ar: uma perna esticada e a outra recolhida
+  const baixo = pose({ hip: [0, -.27, -.04], tr: [.35, -.4, 0], L: [.3, -.1, .2], R: [-.3, -.1, .2], fL: [.17, 0, .05], fR: [-.17, 0, -.05] }), voo = pose({ tr: [.05, -.25, -.16], cr: [0, .2, .1], L: [.3, .1, .26], R: [-.44, .02, -.14], fL: [.1, .36, -.26], fR: [-.86, .8, .1], vento: 1 });
+  const o = v < .4 ? junta(pose({ hip: [0, -.1, 0] }), baixo, rampa(v, 0, .3)) : v < 2.35 ? junta(baixo, voo, rampa(v, .4, .62) * (1 - rampa(v, 2.1, 2.35))) : junta(baixo, pose({ hip: [0, -.05, 0], L: [.24, .5, .1], R: [-.24, .5, .1] }), rampa(v, 2.4, 2.75));
+  o.y = .62 * rampa(v, .4, .85) * (1 - rampa(v, 1.95, 2.36)); const k = clamp((v - .4) / 1.95, 0, 1); o.g = k < 1 ? PI2 * 5 * (k - S(PI2 * k) / PI2 * .55) : 0; o.x = .5 - rampa(v, .5, 2.3); return o;
+}
+function garrafa(v) { // desce rebolando até a garrafa e sobe, duas vezes
+  const w = v * PI2 * 1.5, f = v / 6.3, D = AB2(S(f * PI2)) ** .8, e = f < .5 ? 1 : -1, b = S(w), c = Math.cos(w), k = rampa(v, 0, .4) * (1 - rampa(v, 5.9, 6.3)), nuca = [e * .2, .37, .02], ar = [-e * .46, .22 + .07 * b, .2];
+  return pose({ hip: [.1 * b * k, -.07 - .4 * D, (-.05 + .07 * c) * k], hr: [.1 * c * k, .12 * b, .17 * b * k], tr: [.12 + .1 * D, -.2 * b * k, -.24 * b * k], cr: [-.1, .12 * b, .1 * b], L: e > 0 ? nuca : ar, R: e > 0 ? ar : nuca, fL: [.3, 0, .03], fR: [-.3, 0, .03], x: -.5 * (1 - rampa(v, 6, 6.3)), gar: rampa(v, 0, .25) * (1 - rampa(v, 6, 6.25)) });
+}
+const poe = v => { const q = quadros([[0, acima(0)], [.2, pose({ tr: [-.05, 0, 0], L: [.11, .66, .27], R: [-.11, .66, .27] })], [.4, pose({ hip: [0, -.04, 0], tr: [-.05, 0, 0], cr: [-.1, 0, 0], L: [.11, .44, .44], R: [-.11, .44, .44] })], [.6, pose({ hip: [0, -.18, -.12], tr: [.05, 0, 0], cr: [-.12, 0, 0], L: [.11, .06, .52], R: [-.11, .06, .52] })], [.9, pose({ hip: [0, -.5, -.24], tr: [.5, 0, 0], cr: [-.25, 0, 0], L: [.11, -.24, .42], R: [-.11, -.24, .42], fL: [.17, 0, .05], fR: [-.17, 0, .05] })], [1.3, pose({ hip: [0, -.12, 0] })]], v); q.ch = rampa(v, .75, .92); return q; };
+const DANCAS = [[6.2, capoeira], [2.9, tatsumaki], [6.3, garrafa]], noChao = DANCAS.map(([t, f]) => [t, v => ({ ...f(v), ch: 1 })]), VENC = [[4.5, t => ANIMA.ouro(t)], [1.3, poe], ...noChao, [1.3, v => poe(1.3 - v)]], FINAL = [[3.92, t => ANIMA.saltos(t)], ...DANCAS];
+// ciclo do vencedor no pódio: ergue o troféu, põe no chão, dança e pega de volta
+export const EIXO = .98, FESTA = { ciclo: total(VENC), ini: 5.5, fim: total(VENC) - 1 };
 export const ANIMA = {
+  vencedor: u => u < 0 ? ANIMA.ouro(u) : emenda(VENC, u), campeao: u => emenda(FINAL, u),
   ouro(t) { const w = t * 5, b = AB2(S(w)), k = S(t * 1.3); return pose({ hip: [.02 * k, -.07 + b * .06, 0], tr: [-.06, .18 * k, .03 * k], cr: [-.16, -.1 * k, 0], L: [.105, .7 + b * .02, .1], R: [-.105, .7 + b * .02, .1], fL: [.15, 0, .02], fR: [-.15, 0, 0], y: Math.max(0, S(w * 2 - 1.5)) * .1 }); },
   prata(t) { const k = S(t * 1.7), w = S(t * 8); return pose({ hip: [.035 * k, -.02, 0], hr: [0, 0, .03 * k], tr: [0, .12 * k, -.03 * k], cr: [-.04 + .05 * S(t * 2.3), .25 * S(t * .9), 0], L: [.4 + w * .1, .47, .12], R: [-.2, -.14, .33], fL: [.14, 0, .03], fR: [-.14, 0, 0] }); },
   bronze(t) { const b = AB2(S(t * 3.4)), k = S(t * 1.5); return pose({ hip: [-.02 * k, -.05 + b * .04, 0], tr: [-.06, -.12 + .08 * k, 0], cr: [-.12, -.15 + .2 * S(t), 0], R: [-.37, .5 + b * .05, .12], L: [.3, .04 + b * .25, .26], fL: [.14, 0, .05], fR: [-.14, 0, -.02] }); },
-  campeao(t) { // agacha, salta com os punhos para o alto, aterrissa; de quatro em quatro gira no ar
+  saltos(t) { // agacha, salta com os punhos para o alto, aterrissa; de quatro em quatro gira no ar
     const T = .98, n = Math.floor(t / T), p = t / T - n, baixo = pose({ hip: [0, -.24, -.06], tr: [.38, 0, 0], cr: [-.3, 0, 0], L: [.34, -.22, -.16], R: [-.34, -.22, -.16], fL: [.16, 0, .03], fR: [-.16, 0, 0] });
     const e = n % 2 ? 1 : -1, alto = pose({ hip: [0, 0, 0], tr: [-.2, .12 * e, 0], cr: [-.3, 0, 0], L: [.24, .6, .06], R: [-.24, .6, .06], fL: [.19, .2 + .1 * e, -.1 - .08 * e], fR: [-.19, .2 - .1 * e, -.1 + .08 * e] }), a = (p - .26) / .5, voo = a > 0 && a < 1;
     const o = p < .26 ? junta(pose({ hip: [0, -.08, 0], L: [.3, .3, .2], R: [-.3, .3, .2] }), baixo, suave(p / .2)) : voo ? junta(baixo, alto, suave(a * 3.6) * (1 - .3 * suave((a - .7) / .3))) : junta(junta(baixo, alto, .7), pose({ hip: [0, -.08, 0], L: [.3, .3, .2], R: [-.3, .3, .2] }), suave((p - .76) / .24)); if (!voo) { o.fL = [.17, 0, .03]; o.fR = [-.17, 0, 0]; if (p >= .76) o.hip = [0, -.08 - .12 * S((p - .76) / .24 * Math.PI), 0]; }
@@ -96,7 +121,8 @@ export const ANIMA = {
     const K = [[0, cint], [2.3, cint], [2.8, cabeca], [4.2, cabeca], [4.6, pis], [6.8, pis], [7.25, arma], [7.5, soco], [8.1, soco], [8.6, cruz], [10.1, cruz], [10.5, cint]]; let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; return junta(K[i][1], K[i + 1][1], suave((u - K[i][0]) / (K[i + 1][0] - K[i][0]))); },
 };
 // instantes (dentro do ciclo) em que o pé ou o salto bate no chão
-export const BATE = { campeao: { ciclo: .98, t: [.745] }, bravo: { ciclo: 10.5, t: [4.94, 5.49, 6.04, 6.59, 7.5] } };
+const golpes = a => [[3.6, 'giro'], [5.2, 'giro'], ...[.6, .95, 1.3, 1.65].map(t => [6.2 + t, 'giro']), [8.56, 'pulo']].map(([t, k]) => [a + t, k]);
+export const BATE = { campeao: { ciclo: total(FINAL), t: [...[0, 1, 2, 3].map(i => [.745 + i * .98, 'pulo']), ...golpes(3.92)] }, vencedor: { ciclo: total(VENC), t: golpes(5.8) }, bravo: { ciclo: 10.5, t: [4.94, 5.49, 6.04, 6.59, 7.5].map(t => [t, 'pisao']) } };
 
 // ---------- piloto ----------
 export function makePiloto(cor, nome, n, q = 1) {

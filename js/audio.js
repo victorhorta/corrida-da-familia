@@ -97,5 +97,6 @@ export const trofeu = l => [[784, 1047, 1319, 1568], [659, 880, 1109], [587, 784
 export const troca = up => tone(up ? 520 : 420, 0, .16, 'triangle', .16, up ? 880 : 260);
 export const pisao = () => { if (!ctx) return; tone(110, 0, .16, 'sine', .5, 42); burst(0, .09, 'lowpass', 900, .7, .5); };
 export const pulo = () => { if (!ctx) return; tone(140, 0, .1, 'sine', .28, 60); burst(0, .05, 'lowpass', 1400, .7, .2); };
+export const giro = () => { if (!ctx) return; burst(0, .26, 'bandpass', 700, 1.2, .35); burst(.06, .2, 'bandpass', 1500, 1.4, .2); };
 export const triste = () => [311, 294, 277, 233].forEach((f, i) => { tone(f, i * .34, i === 3 ? 1.1 : .32, 'sawtooth', .1, i === 3 ? f * .84 : f * .97); tone(f / 2, i * .34, i === 3 ? 1.1 : .32, 'triangle', .16, i === 3 ? f * .42 : f * .485); });
 export const state = () => ({ musica: now?.s ? now.id : null, dur: now?.b?.duration, voz: voz?.duration, ctx: ctx?.state, vol: mus?.gain.value });
