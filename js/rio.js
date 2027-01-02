@@ -11,12 +11,14 @@ function lado(E, k) { // polígono deslocado k metros para a direita de quem per
 function retorno(a, b) { // laço no fim da rua, sempre pela esquerda
   const u = uni(a, b), r = [-u[1], u[0]]; return [[30, 29, 26], [78, 29, 28], [78, -29, 28], [30, -29, 26]].map(([f, d, R]) => [b[0] + u[0] * f + r[0] * d, b[1] + u[1] * f + r[1] * d, R]);
 }
-// Lagoa: a volta contorna e sobe a Alfonso Lopes; a largada fica na esquina dela, desce a Gastão Bahiana e entra no Corte do Cantagalo
-const OESTE = [[-634, 206, 30], [-634, 324, 32], [-428, 324, 26], [-428, 270, 26], [-592, 270, 24], [-592, 222, 24]];
+// Lagoa: a volta contorna e sobe até o alto da Alfonso Lopes; a largada é lá em cima, desce a Alfonso Lopes, desce a Gastão Bahiana e entra no Corte do Cantagalo
+const OESTE = [[-650, 206, 30], [-650, 400, 34], [-400, 400, 26], [-400, 270, 26], [-608, 270, 24], [-608, 222, 24]];
 const V = [...EIXO].reverse(), n = EIXO.length;
-export const RIO = { sep: SEP, pts: [...lado(EIXO, SEP), ...retorno(EIXO[n - 2], EIXO[n - 1]), ...lado(V, SEP), ...OESTE], start: [-468, 270] };
+export const RIO = { sep: SEP, pts: [...lado(EIXO, SEP), ...retorno(EIXO[n - 2], EIXO[n - 1]), ...lado(V, SEP), ...OESTE], start: [-400, 356] };
 // túnel: trecho reto entre a Princesa Isabel e a Lauro Sodré
 const e = EIXO[5], h = EIXO[6], u = uni(e, h);
 export const TUNEL = { o: [e[0] + u[0] * 128, e[1] + u[1] * 128], u, r: [-u[1], u[0]], L: 134 };
-// perfil da rua: plano à beira-mar, com o Corte do Cantagalo e a ladeira da Gastão Bahiana
-export const pista = (x, z) => 4 + 12 * Math.exp(-((x + 370) ** 2 + (z - 200) ** 2) / 9000) + 13 * Math.exp(-((x + 425) ** 2) / 11000 - (z - 300) ** 2 / 1700);
+// perfil da rua: plano à beira-mar, com o Corte do Cantagalo e a ladeira da Alfonso Lopes e da Gastão Bahiana
+const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+export const ladeira = (x, z) => ss(-602, -428, x) * (15 + 7 * ss(285, 362, z)) * ss(226, 262, z) * (1 - ss(-372, -300, x)) * (1 - ss(430, 540, z));
+export const pista = (x, z) => 4 + 12 * Math.exp(-((x + 370) ** 2) / 6000) * (1 - ss(226, 262, z)) + ladeira(x, z); // no Corte só depende de x: as duas mãos ficam na mesma altura
