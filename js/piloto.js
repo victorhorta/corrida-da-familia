@@ -141,7 +141,7 @@ export function makePiloto(cor, nome, n, q = 1) {
   const mao = { L: V(), R: V() }, t1 = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   function posa(p) {
     const h = B('hip'); h.position.set(p.hip[0], .95 + p.hip[1], p.hip[2]); h.quaternion.setFromEuler(eu.set(...p.hr)); corpo.position.y = 0; for (const k of ['esp', 'tor']) B(k).quaternion.setFromEuler(eu.set(p.tr[0] / 2, p.tr[1] / 2, p.tr[2] / 2)); B('cab').quaternion.setFromEuler(eu.set(...p.cr));
-    for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1, a = p[s], alto = a[1] > .2; membro(B('b' + s), B('a' + s), t1.set(...a), BR, AB + .05, V(k * (alto ? .9 : .75), alto ? -.15 : -.35, alto ? -.35 : -1), -1);
+    if (p.guid) { root.updateWorldMatrix(true, true); } for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1, a = p.guid ? B('tor').worldToLocal(root.localToWorld(V(...p.guid[s === 'L' ? 0 : 1]))).toArray() : p[s], alto = a[1] > .2; membro(B('b' + s), B('a' + s), t1.set(...a), BR, AB + .05, V(k * (alto ? .9 : .75), alto ? -.15 : -.35, alto ? -.35 : -1), -1);
       const f = p['f' + s]; q1.copy(h.quaternion).invert(); t1.set(f[0], f[1] + .085, f[2]).sub(h.position).applyQuaternion(q1); const Q = membro(B('c' + s), B('p' + s), t1, CX, PN, V(k * .18, 0, 1).applyQuaternion(q1), 1); q2.copy(h.quaternion).multiply(Q).invert(); B('t' + s).quaternion.copy(q2).multiply(q1.setFromEuler(eu.set(Math.min(.9, f[1] * 1.6), k * .22, 0))); }
     corpo.parent.updateMatrixWorld(true); for (const s of ['L', 'R']) B('a' + s).localToWorld(mao[s].set(0, -AB - .06, 0));
   }

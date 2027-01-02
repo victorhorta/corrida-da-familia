@@ -3,7 +3,8 @@
 Jogo de corrida 3D que roda no navegador do celular, feito para crianças pequenas: duas setas grandes, aceleração automática e câmera sempre atrás do carro.
 
 - 5 pistas: Ilha do Sol, Serra Dourada, Cidade Neon, Poços de Caldas (ruas de verdade) e Rio de Janeiro (versão reduzida: Cantagalo, Copacabana, Túnel Novo, Rio Sul e Praça General Tibúrcio, ida e volta)
-- 8 carros: Falcão, Joaninha, Pimenta, Trilha, Touro, Raio, Trovão e Gigante (5 cores cada)
+- 8 carros e 1 moto: Falcão, Joaninha, Pimenta, Trilha, Touro, Raio, Trovão, Gigante e a moto Faísca, com piloto que pendura nas curvas (5 cores cada, mais a doida)
+- Reflexos do cenário na pintura (`js/reflexo.js`) e, na qualidade alta, brilho das luzes (`js/brilho.js`)
 - Largada sempre em último, 3 voltas por padrão (uma no Rio, que é longo), mapa, velocímetro e classificação final
 - Música original por pista, gritos em inglês gravados por pessoas ("Oh my god!", "Faaah!", "Woohoo!", "Let's go!") e outdoors da Casa Lúdica Moema
 - Navegação livre (em Opções): andar ou voar pela pista e olhar para qualquer lado; no teclado, WASD, setas, Q e E

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { makeCar } from './cars.js';
 import { makePiloto, makeTrofeu, ANIMA, BATE, EIXO, FESTA } from './piloto.js';
 import { glow } from './textures.js';
+import { estudio as estudioRef } from './reflexo.js';
 
 // onde fica o pódio em cada pista: x, z e para onde ele olha
 export const LUGAR = { praia: [-214, 32, Math.PI / 2], serra: [-224, 36, Math.PI / 2], cidade: [248, 6, Math.PI / 2], pocos: [-61.7, -227.8, -1.715], rio: [128, 118, -1.1] };
@@ -33,7 +34,7 @@ function painel(n, cor) { const [c, x] = canvas(1024, 192); const g = x.createLi
 class Cena {
   constructor(q, S) { Object.assign(this, { S, q, own: [], t: 0, fachos: [], flash: [], fumo: [], pil: [], car: [], trof: [], gl: glow() }); this.M = (o, T = THREE.MeshStandardMaterial) => this.g(new T(o)); this.B = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(this.g(g), m); o.position.set(x, y, z); S.add(o); return o; }; }
   g(o) { this.own.push(o); return o; }
-  carro(spec, cor, x, y, z, yaw) { const c = makeCar(spec.id, cor, true); c.group.position.set(x, y, z); c.group.rotation.y = yaw; for (const w of c.wheels) if (w.front) w.st.rotation.y = -.35 * Math.sign(yaw || 1); this.S.add(c.group); this.car.push(c); return c; }
+  carro(spec, cor, x, y, z, yaw) { const c = makeCar(spec.id, cor, true); c.group.position.set(x, y, z); c.group.rotation.y = yaw; if (c.cavaleiro) { c.cavaleiro.visible = false; c.body.rotation.z = .16; } for (const w of c.wheels) if (w.front) w.st.rotation.y = -.35 * Math.sign(yaw || 1); this.S.add(c.group); if (this.W) c.reflete(this.sonda, 1); this.car.push(c); return c; }
   piloto(cor, nome, n, anima, x, y, z, yaw, fase = 0) { const p = makePiloto(cor, nome, n, this.q); Object.assign(p, { anima, x, y0: y, z, yaw, fase, ult: -1 }); p.group.position.set(x, y, z); const s = new THREE.Mesh(this.sg ||= this.g(new THREE.PlaneGeometry(1.1, 1.1)), this.M({ map: this.gl, color: 0, transparent: true, opacity: .75, depthWrite: false }, THREE.MeshBasicMaterial)); s.rotation.x = -Math.PI / 2; s.position.set(x, y + .012, z); s.renderOrder = 1; this.S.add(s); p.sombra = s; this.S.add(p.group); this.pil.push(p);
     if (anima === 'campeao' || anima === 'vencedor') { // garrafa de guaraná e rastro de vento das danças
       const G = p.gar = new THREE.Group(), lat = P => this.g(new THREE.LatheGeometry(P.map(([a, b]) => new THREE.Vector2(a, b)), 32)), pc = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; G.add(o); }; pc(lat([[0, 0], [.036, 0], [.041, .01], [.041, .12], [.038, .145], [.02, .185], [.0145, .21], [.0145, .245], [0, .245]]), this.M({ color: 0x0f6b32, roughness: .08, clearcoat: 1 }, THREE.MeshPhysicalMaterial)); pc(lat([[.0418, .035], [.0418, .11]]), this.M({ color: 0xf3c11b, roughness: .5 })); pc(lat([[.018, .238], [.018, .255], [0, .257]]), this.M({ color: 0xd01c24, roughness: .35 }));
@@ -58,7 +59,7 @@ class Cena {
 // pódio montado dentro do cenário da corrida
 class NoMundo extends Cena {
   constructor(q, W, id, nome) {
-    const [x, z, yaw] = LUGAR[id], G = new THREE.Group(); super(q, G); this.W = W; G.position.set(x, 0, z); G.rotation.y = yaw; const s = Math.sin(yaw), c = Math.cos(yaw), L = (a, b) => [x + a * c + b * s, z - a * s + b * c]; let y = -1e9; for (let a = -10; a <= 10; a += 2.5) for (const b of [-3.2, 0, 3.2]) y = Math.max(y, W.alt(...L(a, b))); G.position.y = y; W.scene.add(G); G.updateMatrixWorld(true);
+    const [x, z, yaw] = LUGAR[id], G = new THREE.Group(); super(q, G); this.W = W; this.sonda = W.track.near(x, z).i * W.track.ds; G.position.set(x, 0, z); G.rotation.y = yaw; const s = Math.sin(yaw), c = Math.cos(yaw), L = (a, b) => [x + a * c + b * s, z - a * s + b * c]; let y = -1e9; for (let a = -10; a <= 10; a += 2.5) for (const b of [-3.2, 0, 3.2]) y = Math.max(y, W.alt(...L(a, b))); G.position.y = y; W.scene.add(G); G.updateMatrixWorld(true);
     // tira do caminho árvores, guarda-sóis e afins (voltam quando o pódio fecha)
     const inv = G.matrixWorld.clone().invert(), m = new THREE.Matrix4(), v = V(), zero = new THREE.Matrix4().makeScale(0, 0, 0); this.tirou = []; W.scene.traverse(o => { if (!o.isInstancedMesh) return; let mudou = false; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); v.setFromMatrixPosition(m).applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (Math.abs(v.x) < 12.5 + Math.max(0, v.z - 6) * -.1 && v.z > -5.5 && v.z < 27) { this.tirou.push([o, i, m.clone()]); o.setMatrixAt(i, zero); mudou = true; } } if (mudou) o.instanceMatrix.needsUpdate = true; });
     const sy = clamp(W.theme.sun[1], .42, .62), d = V(-.5, sy, .72).normalize().applyAxisAngle(V(0, 1, 0), yaw); W.luz(d); if (W.spot) { this.sp = [W.spot.intensity, W.spot.angle, W.spot.distance]; W.spot.intensity = 620; W.spot.angle = .75; W.spot.distance = 70; W.spot.position.copy(G.localToWorld(V(-5, 9, 16))); W.spot.target.position.copy(G.localToWorld(V(0, .5, 0))); }
@@ -73,7 +74,7 @@ class NoMundo extends Cena {
 // estúdio escuro com telão (final do campeonato)
 class Palco extends Cena {
   constructor(r, q, t1, t2, tom) {
-    super(q, new THREE.Scene()); this.rt = estudio(r); const S = this.S, A = TOM[tom]; S.environment = this.rt.texture; S.environmentIntensity = .62; S.background = new THREE.Color(0x050509); S.fog = new THREE.Fog(0x050509, 26, 62);
+    super(q, new THREE.Scene()); estudioRef(true); this.rt = estudio(r); const S = this.S, A = TOM[tom]; S.environment = this.rt.texture; S.environmentIntensity = .62; S.background = new THREE.Color(0x050509); S.fog = new THREE.Fog(0x050509, 26, 62);
     const { M, B } = this;
     const chao = B(new THREE.CircleGeometry(60, 64), M({ color: 0x34363f, roughness: .24, metalness: .3 })); chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true;
     B(new THREE.PlaneGeometry(27, 9), M({ map: this.g(telao(t1, t2, tom)), color: new THREE.Color(.8, .8, .8) }, THREE.MeshBasicMaterial), 0, 5, -9.5); const rf = B(new THREE.PlaneGeometry(27, 7), M({ map: this.own.at(-3), transparent: true, opacity: .13, depthWrite: false }, THREE.MeshBasicMaterial), 0, .012, -6); rf.rotation.x = Math.PI / 2; rf.material.side = THREE.DoubleSide;
@@ -85,7 +86,7 @@ class Palco extends Cena {
     this.fachos = [-11, -6.6, -2.2, 2.2, 6.6, 11].map((px, i) => { const o = new THREE.Mesh(fg, M({ map: ft, color: i % 2 ? A[2] : A[3], transparent: true, opacity: .13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }, THREE.MeshBasicMaterial)); o.position.set(px, 11.6, -7.6); S.add(o); B(new THREE.CylinderGeometry(.2, .26, .5, 16), aco, px, 11.7, -7.6); return o; });
     const gl = glow(); this.flash = Array.from({ length: 12 }, () => { const s = new THREE.Sprite(M({ map: gl, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }, THREE.SpriteMaterial)); s.l = Math.random() * 3; S.add(s); return s; });
   }
-  dispose() { super.dispose(); this.sol.shadow.map?.dispose(); this.rt.dispose(); }
+  dispose() { super.dispose(); estudioRef(false); this.sol.shadow.map?.dispose(); this.rt.dispose(); }
 }
 
 // três primeiros: [{ name, spec, color, n }]

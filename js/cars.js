@@ -4,6 +4,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
 import { SPECS, DOIDA } from './specs.js';
 import { escape, pinturaDoida, enfeites } from './fogo.js';
+import { makePiloto } from './piloto.js';
+import { liga, reflete, metalica } from './reflexo.js';
+let DET = 1; // densidade das malhas: 1 simples, 1.6 detalhada
+const dn = n => Math.max(1, Math.round(n * DET));
 
 // ---------- atlas de materiais: cores lisas + desenhos (faróis, lanternas, grades, vidros, placa, pneu) ----------
 const SW = { // cor, rugosidade, metal, brilho próprio
@@ -86,7 +90,7 @@ function shell({ z0, z1, bot, sh, top, half, n = 2.4, extra = [] }) {
     if (y <= s) return half(z, y);
     return half(z, s) * Math.pow(Math.max(0, 1 - Math.pow((y - s) / (t - s), n)), 1 / n);
   };
-  const geometry = (NZ = 60, NS = 9, NT = 9) => {
+  const geometry = (NZ = 60, NS = 9, NT = 9) => { NZ = dn(NZ); NS = dn(NS); NT = dn(NT);
     const zs = extra.filter(z => z > z0 && z < z1);
     for (let i = 0; i <= NZ; i++) { const u = i / NZ, e = u - Math.sin(u * Math.PI * 2) / (Math.PI * 2) * .65; zs.push(z0 + (z1 - z0) * e); }
     zs.sort((a, b) => a - b);
@@ -124,6 +128,7 @@ function shell({ z0, z1, bot, sh, top, half, n = 2.4, extra = [] }) {
 // ---------- projeção de detalhes ----------
 // quad = 4 cantos (ab, cb, cd, ad); round 0 = retângulo, 1 = elipse
 function patch(shells, axis, dir, quad, { nu = 8, nv = 5, off = .008, round = 0, mirror = true, mat = 'plastic', max = 9 } = {}) {
+  nu = dn(nu); nv = dn(nv);
   const hit = (a, b) => {
     const inside = t => shells.some(s => {
       const [x, y, z] = axis === 'z' ? [a, b, t] : axis === 'x' ? [t, b, a] : [a, t, b];
@@ -171,22 +176,22 @@ const box = (w, h, d, x, y, z, mat, rx = 0, ry = 0, rz = 0) => {
   const g = new THREE.BoxGeometry(w, h, d); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); return clean(sw(g, mat));
 };
 const cyl = (r1, r2, h, x, y, z, mat, ax = 'y', seg = 14) => {
-  const g = new THREE.CylinderGeometry(r1, r2, h, seg); if (ax === 'x') g.rotateZ(Math.PI / 2); if (ax === 'z') g.rotateX(Math.PI / 2);
+  const g = new THREE.CylinderGeometry(r1, r2, h, dn(seg)); if (ax === 'x') g.rotateZ(Math.PI / 2); if (ax === 'z') g.rotateX(Math.PI / 2);
   g.translate(x, y, z); return clean(sw(g, mat));
 };
 const pair = f => [f(1), f(-1)];
 function bar(a, b, r, mat) { // tubo entre dois pontos
-  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 7);
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, A.distanceTo(B), dn(7));
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
   g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return clean(sw(g, mat));
 }
 
 // ---------- rodas ----------
-const lathe = (pts, seg = 36) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); g.rotateZ(-Math.PI / 2); return g; };
+const lathe = (pts, seg = dn(36)) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); g.rotateZ(-Math.PI / 2); return g; };
 function wheel(R, W, style) {
   const L = [], r = R * (style.rim || .7), h = W / 2, sd = [[r, h * .8, 0], [r * 1.03, h * .96, .03], [(r + R) / 2, h * 1.03, .14], [R * .95, h * .97, .22], [R * .99, h * .84, .27], [R, h * .55, .36]];
-  const pr = [...sd.map(p => [p[0], -p[1], p[2]]), [R, 0, .5], ...sd.reverse().map(p => [p[0], p[1], 1 - p[2]])], t = lathe(pr, 40);
-  L.push(clean(sw(t, 'tyre', i => [Math.floor(i / pr.length) / 40, pr[i % pr.length][2]])));
+  const pr = [...sd.map(p => [p[0], -p[1], p[2]]), [R, 0, .5], ...sd.reverse().map(p => [p[0], p[1], 1 - p[2]])], TS = dn(40), t = lathe(pr, TS);
+  L.push(clean(sw(t, 'tyre', i => [Math.floor(i / pr.length) / TS, pr[i % pr.length][2]])));
   if (style.lugs) for (let i = 0; i < 22; i++) for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(h * .92, .07, R * .15); g.rotateY(s * .35); g.translate(s * h * .5, R * 1.01, 0); g.rotateX((i + (s > 0 ? .5 : 0)) / 22 * Math.PI * 2); L.push(clean(sw(g, 'rubber'))); }
   const m = style.mat || 'rim';
   const lip = lathe([[r * .9, -h * .5], [r * .92, h * .45], [r * .94, h * .84], [r * .965, h * .93], [r * 1.0, h * .94], [r * 1.015, h * .8]]); L.push(clean(sw(lip, m)));
@@ -233,7 +238,7 @@ function roadCar(c) {
     const nn = k.n || 5, wy = (z, y) => (k.wb + (k.wr - k.wb) * Math.pow(Math.max(0, Math.min(1, (y - k.y0) / (k.y1 - k.y0))), k.bow || 1.35)) * cp(z);
     cab.hw = (z, y) => { if (z < k.z0 || z > k.z1) return -1; const t = Math.max(k.y0 + .03, ct(z)); if (y > t || y < k.y0 - .1) return -1;
       return wy(z, y) * Math.pow(Math.max(0, 1 - Math.pow(Math.max(0, (y - k.y0) / (t - k.y0)), nn)), 1 / nn); };
-    const NZ = 44, NT = 16, pos = [], idx = [], row = 2 * NT + 1;
+    const NZ = dn(44), NT = dn(16), pos = [], idx = [], row = 2 * NT + 1;
     for (let i = 0; i <= NZ; i++) {
       const u = i / NZ, z = k.z0 + (k.z1 - k.z0) * (u - Math.sin(u * Math.PI * 2) / (Math.PI * 2) * .5), t = Math.max(k.y0 + .03, ct(z)), L = [];
       for (let j = 0; j <= NT; j++) { const a = j / NT * Math.PI / 2, y = k.y0 + (t - k.y0) * Math.pow(Math.sin(a), 2 / nn); L.push([wy(z, y) * Math.pow(Math.max(0, Math.cos(a)), 2 / nn), y]); }
@@ -265,8 +270,8 @@ function roadCar(c) {
   return { paint: P, detail: D };
 }
 const q4 = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-const dome = (R, h, mat = 'lampR') => { const g = new THREE.CircleGeometry(R, 20); const q = new THREE.SphereGeometry(1, 20, 6, 0, Math.PI * 2, 0, Math.PI / 2); q.rotateX(Math.PI / 2); q.scale(R, R, h); const p = q.attributes.position; return clean(sw(q, mat, i => [.5 + p.getX(i) / R * .46, .5 + p.getY(i) / R * .46])); };
-const mirrors = (A, x, y, z, s = 1) => pair(k => { const g = new THREE.SphereGeometry(1, 12, 8); g.scale(.13 * s, .075 * s, .07 * s); g.translate(k * (x + .1 * s), y, z); A.P.push(clean(sw(g, 'plastic'))); A.D.push(box(.2 * s, .02, .04, k * (x - .02), y - .04, z + .01, 'plastic'), box(.2 * s, .1 * s, .01, k * (x + .1 * s), y, z - .07 * s, 'glass')); });
+const dome = (R, h, mat = 'lampR') => { const g = new THREE.CircleGeometry(R, 20); const q = new THREE.SphereGeometry(1, dn(20), dn(6), 0, Math.PI * 2, 0, Math.PI / 2); q.rotateX(Math.PI / 2); q.scale(R, R, h); const p = q.attributes.position; return clean(sw(q, mat, i => [.5 + p.getX(i) / R * .46, .5 + p.getY(i) / R * .46])); };
+const mirrors = (A, x, y, z, s = 1) => pair(k => { const g = new THREE.SphereGeometry(1, dn(12), dn(8)); g.scale(.13 * s, .075 * s, .07 * s); g.translate(k * (x + .1 * s), y, z); A.P.push(clean(sw(g, 'plastic'))); A.D.push(box(.2 * s, .02, .04, k * (x - .02), y - .04, z + .01, 'plastic'), box(.2 * s, .1 * s, .01, k * (x + .1 * s), y, z - .07 * s, 'glass')); });
 const plates = (A, yf, yr, zf, zr) => { if (yf) A.front(q4(-.2, .2, yf - .06, yf + .06), { mirror: false, mat: 'plate', off: .02, nu: 4, nv: 2 }); A.rear(q4(-.2, .2, yr - .06, yr + .06), { mirror: false, mat: 'plate', off: .02, nu: 4, nv: 2 }); };
 
 // ---------- modelos ----------
@@ -528,18 +533,45 @@ const SPEC = {
     const vs = new THREE.SphereGeometry(.153, 16, 6, Math.PI * .08, Math.PI * .84, 1.2, .55); vs.scale(.97, 1.05, 1.14); vs.translate(0, .86, .002); D.push(clean(sw(vs, 'glass')));
     return { paint: P, detail: D };
   },
+  moto: () => {
+    // anéis [z, centro y, meia altura, meia largura, quadratura]
+    const casca = (R, mat, seg = 28) => { const pos = [], idx = [], N = dn(seg), K = dn(6), L = [], at = i => R[Math.max(0, Math.min(R.length - 1, i))]; for (let j = 0; j < R.length - 1; j++) for (let k = 0; k < K || (j === R.length - 2 && k === K); k++) { const t = k / K; L.push([0, 1, 2, 3, 4].map(q => { const g = i => at(i)[q] ?? 2.3, a = g(j - 1), b = g(j), c = g(j + 1), d = g(j + 2), m = (c - a) / 2, n = (d - b) / 2, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b + (t3 - 2 * t2 + t) * m + (3 * t2 - 2 * t3) * c + (t3 - t2) * n; })); }
+      for (const [z, y, ry, rx, n] of L) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), e = 2 / n; pos.push(Math.sign(s) * Math.abs(s) ** e * Math.max(.004, rx), y + Math.sign(c) * Math.abs(c) ** e * Math.max(.004, ry), z); }
+      for (let j = 0; j < L.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, b, c, b, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return clean(sw(g, mat)); };
+    const P = [], D = [], esf = (x, y, z, a, b, c, m) => { const g = new THREE.SphereGeometry(1, dn(14), dn(10)); g.scale(a, b, c); g.translate(x, y, z); return clean(sw(g, m, i => [.5, .5])); };
+    // carenagem: bico, laterais e quilha; tanque; rabeta; para-lamas
+    P.push(casca([[.13, .6, .27, .215, 2.6], [.3, .64, .28, .225, 2.5], [.44, .755, .205, .21, 2.4], [.6, .81, .165, .185, 2.3], [.76, .815, .115, .14, 2.2], [.88, .8, .06, .085, 2], [.93, .79, .01, .02, 2]], 'plastic'), casca([[-.3, .29, .035, .07], [-.18, .33, .1, .15, 2.6], [.0, .38, .15, .19, 2.6], [.18, .47, .2, .21, 2.6], [.34, .55, .16, .17, 2.4], [.42, .58, .05, .1]], 'plastic'),
+      casca([[-.27, .84, .03, .07], [-.2, .85, .075, .11], [-.06, .885, .105, .15, 2.5], [.1, .9, .11, .165, 2.6], [.22, .88, .09, .14, 2.4], [.3, .85, .03, .08]], 'plastic'), casca([[-1.04, 1.0, .008, .02], [-.98, .985, .035, .05], [-.8, .945, .055, .085, 2.5], [-.6, .89, .065, .115, 2.6], [-.42, .84, .06, .125, 2.6], [-.3, .81, .03, .1]], 'plastic'));
+    { const g = new THREE.TorusGeometry(.325, .05, dn(8), dn(20), 1.75); g.rotateZ(.75); g.rotateY(-Math.PI / 2); g.scale(1.45, 1, 1); g.translate(0, .31, .72); P.push(clean(sw(g, 'plastic'))); const h = new THREE.TorusGeometry(.33, .045, dn(8), dn(14), 1.0); h.rotateZ(.95); h.rotateY(-Math.PI / 2); h.scale(1.9, 1, 1); h.translate(0, .31, -.7); D.push(clean(sw(h, 'carbon'))); }
+    // bolha, faróis, tomada de ar, banco, lanterna
+    D.push(casca([[.3, 1.03, .03, .09], [.38, 1.0, .09, .125], [.5, .955, .1, .13], [.64, .91, .065, .1], [.74, .88, .01, .03]], 'glass'), casca([[-.66, .955, .02, .07], [-.52, .9, .035, .11, 2.8], [-.36, .855, .035, .12, 2.8], [-.25, .85, .015, .08]], 'rubber'), esf(0, .975, -1.0, .055, .022, .03, 'tail'), box(.13, .03, .05, 0, .745, .865, 'gap'), box(.19, .13, .015, 0, .7, -.97, 'plate', -.25), box(.03, .2, .03, 0, .82, -.96, 'plastic', -.25));
+    pair(s => { D.push(esf(s * .085, .8, .84, .05, .022, .05, 'lamp'), esf(s * .085, .8, .835, .06, .032, .05, 'black'), box(.006, .05, .3, s * .218, .7, .25, 'white', .12), box(.006, .016, .3, s * .22, .755, .24, 'yellow', .12), box(.008, .1, .2, s * .205, .42, .1, 'gap', .3), box(.01, .012, .26, s * .09, .97, -.75, 'white', .28));
+      // suspensão invertida, disco e pinça
+      D.push(bar([s * .095, .9, .46], [s * .095, .52, .62], .031, 'yellow'), bar([s * .095, .55, .61], [s * .095, .31, .72], .024, 'chrome'), cyl(.16, .16, .008, s * .072, .31, .72, 'steel', 'x', 30), cyl(.085, .085, .012, s * .072, .31, .72, 'rimDark', 'x', 18), box(.04, .1, .05, s * .085, .4, .6, 'red', .5));
+      // guidão, manetes, retrovisores, pedaleiras
+      D.push(bar([s * .07, .9, .44], [s * .31, .875, .36], .014, 'black'), bar([s * .2, .888, .397], [s * .33, .873, .353], .021, 'rubber'), bar([s * .17, .885, .44], [s * .31, .87, .42], .007, 'steel'), bar([s * .13, .95, .58], [s * .27, 1.06, .5], .01, 'plastic'), esf(s * .3, 1.07, .5, .065, .034, .03, 'plastic'), box(.11, .05, .006, s * .3, 1.07, .47, 'glass'), bar([s * .12, .38, -.36], [s * .25, .38, -.4], .013, 'steel'), box(.01, .12, .1, s * .14, .4, -.36, 'rim', .3));
+      // quadro e balança
+      D.push(bar([s * .07, .84, .4], [s * .15, .62, .05], .04, 'rim'), bar([s * .15, .62, .05], [s * .14, .46, -.28], .04, 'rim'), bar([s * .13, .46, -.26], [s * .125, .31, -.7], .032, 'rim'), bar([s * .1, .72, -.15], [s * .07, .86, -.62], .016, 'steel')); });
+    D.push(casca([[-.3, .5, .1, .1, 3], [-.15, .52, .2, .15, 3], [.1, .52, .22, .16, 3], [.24, .54, .15, .13, 3]], 'housing'), box(.3, .3, .03, 0, .56, .36, 'gap', -.2), bar([0, .48, -.24], [0, .74, -.36], .035, 'red'), cyl(.11, .11, .008, -.11, .31, -.7, 'steel', 'x', 24), cyl(.1, .1, .014, .115, .31, -.7, 'steel', 'x', 22), bar([.117, .41, -.7], [.12, .5, -.2], .008, 'black'), bar([.117, .21, -.7], [.12, .38, -.2], .008, 'black'));
+    // escapamento
+    D.push(bar([.0, .28, -.1], [-.14, .34, -.42], .03, 'steel'), bar([-.14, .34, -.42], [-.185, .5, -.62], .035, 'steel'), bar([-.185, .49, -.6], [-.2, .66, -.94], .058, 'carbon'), bar([-.199, .645, -.91], [-.202, .675, -.97], .06, 'chrome'), bar([-.2, .66, -.94], [-.2025, .679, -.978], .045, 'gap')); return { paint: P, detail: D };
+  },
 };
 
 export const CARS = SPECS;
 const cache = {};
-function parts(id) {
-  if (cache[id]) return cache[id];
+function parts(id, fino) {
+  const ch = id + (fino ? '+' : ''); if (cache[ch]) return cache[ch]; DET = fino ? 1.6 : 1;
   const c = CARS.find(c => c.id === id), b = SPEC[id]();
-  return cache[id] = {
+  if (fino && !c.moto && !c.rim.disc && !c.rim.lugs) for (const w of c.w) for (const s of [1, -1]) { // pinça e disco de freio ventilado atrás dos raios
+    const r = c.R * (c.rim.rim || .7), h = w[2] / 2, t = new THREE.TorusGeometry(r * .6, r * .13, 10, 16, 1.15); t.rotateZ(.2); t.rotateY(Math.PI / 2); t.scale(1.1, 1, 1); t.translate(s * (w[0] + h * .3), c.R, w[1]); b.detail.push(clean(sw(t, 'red'))); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.2832; b.detail.push(cyl(r * .03, r * .03, .012, s * (w[0] + h * .31), c.R + Math.sin(a) * r * .5, w[1] + Math.cos(a) * r * .5, 'gap', 'x', 6)); } }
+  const res = cache[ch] = {
     paint: mergeGeometries(b.paint.map(clean)), detail: mergeGeometries(b.detail.map(clean)),
-    wheels: c.w.map(w => wheel(c.R, w[2], c.rim)),
-  };
+    wheels: c.w.map(w => { const r = wheel(c.R, w[2], c.rim); return c.moto ? mergeGeometries([r, r.clone().rotateY(Math.PI)]) : r; }),
+  }; DET = 1; return res;
 }
+// piloto deitado no tanque, mãos no guidão e pés nas pedaleiras; k = quanto pendura para dentro da curva
+const MONTA = k => ({ hip: [-.07 * k, -.02, -.44], hr: [.5, 0, .08 * k], tr: [.78, .05 * k, .06 * k], cr: [-.98, -.12 * k, -.14 * k], L: [.31, -.2, .4], R: [-.31, -.2, .4], fL: [.215, .34 - .02 * k, -.4], fR: [-.215, .34 + .02 * k, -.4], guid: [[.27, .885, .385], [-.27, .885, .385]], y: 0, g: 0 });
 let blobTex;
 function blob() {
   if (blobTex) return blobTex;
@@ -549,15 +581,18 @@ function blob() {
 }
 // monta um carro; frente = +Z
 export function makeCar(id, color, fancy = true) {
-  const c = CARS.find(c => c.id === id), p = parts(id), g = new THREE.Group(), body = new THREE.Group();
-  const doida = color === DOIDA, paint = doida ? pinturaDoida(id, c) : fancy ? new THREE.MeshPhysicalMaterial({ color, side: THREE.DoubleSide, metalness: .45, roughness: .34, clearcoat: 1, clearcoatRoughness: .03 })
+  const c = CARS.find(c => c.id === id), p = parts(id, fancy), g = new THREE.Group(), body = new THREE.Group();
+  const doida = color === DOIDA, paint = doida ? pinturaDoida(id, c) : fancy ? new THREE.MeshPhysicalMaterial({ color, side: THREE.DoubleSide, metalness: .55, roughness: .32, clearcoat: 1, clearcoatRoughness: .03 })
     : new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, metalness: .3, roughness: .22 });
   const m = new THREE.Mesh(p.paint, paint), d = new THREE.Mesh(p.detail, detailMaterial());
+  if (!doida) liga(paint, fancy ? metalica : null, fancy ? 'metal' : ''); liga(detailMaterial());
   m.castShadow = d.castShadow = true; body.add(m, d); g.add(body);
   const wheels = [];
-  c.w.forEach((w, i) => { for (const s of [1, -1]) { const st = new THREE.Group(), me = new THREE.Mesh(p.wheels[i], detailMaterial()); if (s < 0) me.rotation.y = Math.PI; me.castShadow = !!c.rim.lugs || id === "raio"; const spin = new THREE.Group(); spin.add(me); st.add(spin); st.position.set(s * w[0], c.R, w[1]); g.add(st); wheels.push({ st, spin, front: i === 0 }); } });
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(c.wid + .8, c.len + 1), new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, color: 0, polygonOffset: true, polygonOffsetFactor: -2 }));
+  c.w.forEach((w, i) => { for (const s of c.moto ? [1] : [1, -1]) { const st = new THREE.Group(), me = new THREE.Mesh(p.wheels[i], detailMaterial()); if (s < 0) me.rotation.y = Math.PI; me.castShadow = !!c.rim.lugs || id === "raio"; const spin = new THREE.Group(); spin.add(me); st.add(spin); st.position.set(s * w[0], c.R, w[1]); (c.moto ? body : g).add(st); wheels.push({ st, spin, front: i === 0 }); } });
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(c.wid + (c.moto ? .25 : .8), c.len + (c.moto ? .5 : 1)), new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, color: 0, polygonOffset: true, polygonOffsetFactor: -2 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = .03; sh.renderOrder = 1; g.add(sh);
+  let cav = null; if (c.moto) { cav = makePiloto(doida ? '#e8a30c' : color, 'FAÍSCA', 7, 0); body.add(cav.group); cav.lado = 9; }
+  const inclina = (a, st) => { const k = Math.max(-1, Math.min(1, a / .6)); if (!cav || Math.abs(k - cav.lado) < .02) return; cav.lado = k; cav.posa(MONTA(k)); }; inclina(0);
   const fogo = escape(id); body.add(fogo); const enf = doida && enfeites(id, c, wheels); if (enf) g.add(enf.g);
-  return { group: g, body, wheels, paint, spec: c, acelera: (f, dt) => { fogo.forca(f, dt); if (enf) enf.anda(); }, setColor: v => paint.color.set(v), dispose() { fogo.fim(); if (enf) enf.fim(); paint.dispose(); sh.geometry.dispose(); sh.material.dispose(); } };
+  return { group: g, body, wheels, paint, spec: c, cavaleiro: cav?.group, inclina, reflete: (s, tudo) => { reflete(paint, s); if (tudo) reflete(detailMaterial(), s); }, acelera: (f, dt) => { fogo.forca(f, dt); if (enf) enf.anda(); }, setColor: v => paint.color.set(v), dispose() { cav?.dispose(); fogo.fim(); if (enf) enf.fim(); paint.dispose(); sh.geometry.dispose(); sh.material.dispose(); } };
 }
