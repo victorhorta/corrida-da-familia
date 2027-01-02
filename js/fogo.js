@@ -71,7 +71,7 @@ export function enfeites(id, spec, rodas) { // neon embaixo, aros acesos e labar
   const fg = brasas(L); g.add(fg); own.push(fg.geometry, fg.material); return { g, pl, anda() { pl.material.opacity = (spec.moto ? .4 : .7) + .15 * Math.sin(tempo.value * 5); }, fim: () => own.forEach(o => o.dispose()) };
 }
 
-// cone de vapor da barreira do som: abre em volta do avião e some
+// cone de vapor da velocidade máxima: abre em volta do avião e some
 export function barreira() {
   const g = new THREE.CylinderGeometry(.5, 2.3, 1.7, 40, 6, true); g.rotateX(Math.PI / 2); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uK: { value: 1 } },
     vertexShader: 'varying vec2 q; uniform float uK; void main() { q = uv; vec3 p = position; p.xy *= .75 + uK * .75; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',

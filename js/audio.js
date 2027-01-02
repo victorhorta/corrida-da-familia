@@ -64,7 +64,7 @@ export function drive(s) { // chamado a cada quadro
 // ---------- efeitos ----------
 function tone(f, t0, d, type = 'square', v = .18, f2) { if (!ctx) return; const t = ctx.currentTime + t0, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.setValueAtTime(v, t + d * .5); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(fx); o.start(t); o.stop(t + d + .05); }
 function burst(t0, d, type, f, q, v) { const t = ctx.currentTime + t0, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = initAudio.noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(b).connect(g).connect(fx); s.start(t, Math.random() * 2); s.stop(t + d + .03); }
-export const estrondo = () => { if (!ctx) return; for (const t of [0, .13]) { tone(95, t, .5, 'sine', .7, 30); burst(t, .35, 'lowpass', 700, .6, .9); } burst(.2, 1.3, 'lowpass', 320, .5, .5); }; // barreira do som
+export const turbo = () => { if (!ctx) return; burst(0, .5, 'bandpass', 900, .8, .5); burst(.08, 1.1, 'lowpass', 600, .6, .55); tone(260, 0, .7, 'sawtooth', .07, 1100); tone(130, 0, .8, 'sine', .25, 320); }; // pós-combustor no máximo
 export const premio = () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => { tone(f, i * .08, .4, 'triangle', .2); tone(f * 2, i * .08, .3, 'sine', .06); });
 export const beep = go => tone(go ? 880 : 440, 0, go ? .7 : .22, 'square', .14);
 export const click = () => tone(620, 0, .07, 'triangle', .16, 900);
