@@ -10,4 +10,4 @@ recortados, com filtro de graves, compressão leve e (nas músicas) eco. Ver `to
 | Oh my god | Meme "Oh My God", enviado por captaininsano111 ao [Myinstants](https://www.myinstants.com/en/instant/oh-my-god-meme-88573/) | Sem licença livre declarada; usado com autorização informada pelo dono deste repositório |
 | Faaah | Meme "FAAAH", de Taileons, enviado por SpicyIceCream ao [Myinstants](https://www.myinstants.com/en/instant/faaah-63455/) | Sem licença livre declarada; incluído a pedido do dono deste repositório |
 
-Os trechos dos memes não são cobertos pelas licenças livres acima: quem quiser reutilizá-los deve obter a própria autorização. As composições musicais são originais, feitas por `tools/musica.py`.
+Os trechos dos memes não são cobertos pelas licenças livres acima: quem quiser reutilizá-los deve obter a própria autorização. As composições musicais são originais, feitas por `tools/musica*.py`.

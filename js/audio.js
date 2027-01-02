@@ -72,8 +72,8 @@ export function crash(v, wall) { // baque grave + lata amassando + ressonâncias
   for (let i = 0; i < 3 + v * 4; i++) tone((wall ? 420 : 260) + Math.random() * 1700, Math.random() * .03, .07 + Math.random() * .16 * (wall ? 1.8 : 1), 'triangle', .07 * v); if (v > .45) for (let i = 0; i < 4; i++) burst(.09 + Math.random() * .22, .03, 'highpass', 3200, .7, .14 * v);
 }
 
-// ---------- música e gritos (arquivos de som/, gerados por tools/musica.py e musica2.py) ----------
-let mus, duck, voz, want = null, now = null, vol = .3, musOn = true, vozOn = true, vEnd = 0; const LEN = { praia: 128 * 60 / 138, serra: 128 * 60 / 126, rio: 60, neon: 128 * 60 / 144, copa: 32 * 60 / 116, chegada: 32 * 60 / 132, podio: 48 * 60 / 112, campeao: 64 * 60 / 150, derrota: 32 * 60 / 92 };
+// ---------- música e gritos (arquivos de som/, gerados por tools/musica*.py) ----------
+let mus, duck, voz, want = null, now = null, vol = .3, musOn = true, vozOn = true, vEnd = 0; const LEN = { pocos: 60, praia: 128 * 60 / 138, serra: 128 * 60 / 126, rio: 60, neon: 128 * 60 / 144, copa: 32 * 60 / 116, chegada: 32 * 60 / 132, podio: 48 * 60 / 112, campeao: 64 * 60 / 150, derrota: 32 * 60 / 92 };
 const get = f => fetch(new URL(`../som/${f}.mp3`, import.meta.url)).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no)));
 async function tune() { // troca de música; o arquivo tem sobra nas pontas para o laço não ter emenda
   if (!ctx || !musOn || !want || now?.id === want) return; const id = want, old = now; now = { id }; if (old?.s) { old.g.gain.setTargetAtTime(0, ctx.currentTime, .15); old.s.stop(ctx.currentTime + 1); }

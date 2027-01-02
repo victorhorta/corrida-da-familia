@@ -12,7 +12,7 @@ export const TRACKS = [
   { id: 'cidade', name: 'Cidade Neon', sub: 'Futuro, luzes e um looping!', hw: 7.5, laps: 3, base: 0, musica: 'neon', loop: { x: 215, z: 6, r: 14, d: 6, n: 2.7 },
     pts: [[-180, -160, 42], [-180, 160, 42], [-20, 160, 45], [-20, 55, 45], [110, 55, 45], [110, 175, 42], [215, 175, 42], [215, -160, 48], [70, -160, 45], [40, -75, 48], [-60, -75, 48], [-80, -160, 45]],
     hills: [] },
-  { id: 'pocos', name: 'Poços de Caldas', sub: 'Ruas de verdade: Basílica e Rua Assis', hw: 6, wall: 7.1, laps: 2, base: 0, musica: 'serra', pts: POCOS.pts, start: POCOS.start, hills: [] },
+  { id: 'pocos', name: 'Poços de Caldas', sub: 'Ruas de verdade: Basílica e Rua Assis', hw: 6, wall: 7.1, laps: 2, base: 0, musica: 'pocos', pts: POCOS.pts, start: POCOS.start, hills: [] },
   { id: 'rio', name: 'Rio de Janeiro', sub: 'Cantagalo, Copacabana e Urca', hw: 6, wall: 6.9, max: 1, base: 4, musica: 'rio', pts: RIO.pts, start: RIO.start, nar: RIO.nar, hills: [] },
 ];
 
