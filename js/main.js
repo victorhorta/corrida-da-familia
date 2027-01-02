@@ -186,10 +186,10 @@ function aerea() { // começa sozinha depois da chegada; toque ou tempo levam ao
 const posAerea = () => copa ? results() : podio(); // no campeonato os pontos vêm antes do pódio
 let aereaT = 0, cena = null, plano = -1;
 const legenda = (t, s, l = 0) => { $('leg-t').textContent = t; $('leg-s').textContent = s; const e = $('leg'); e.dataset.l = l; e.className = ''; void e.offsetWidth; e.className = 'entra'; }, botoes = (a, b) => { $('cena-1').textContent = a; $('cena-2').hidden = !b; if (b) $('cena-2').textContent = b; };
-function abreCena(c, s) { cena?.dispose(); cena = c; plano = -1; renderer.toneMappingExposure = c.exp; cam.clearViewOffset(); snd.quiet(); snd.fade(1); cena.P.onBate = k => snd[k](); $('fim').hidden = $('tabela').hidden = true; screen(s); }
+function abreCena(c, s) { cena?.dispose(); cena = c; plano = -1; $('cena').classList.remove('tocou', 'danca'); renderer.toneMappingExposure = c.exp; cam.clearViewOffset(); snd.quiet(); snd.fade(1); cena.P.onBate = k => snd[k](); $('fim').hidden = $('tabela').hidden = true; screen(s); }
 function fechaCena() { if (!cena) return; cena.dispose(); cena = null; world.setExposure(renderer); }
 function frameCena(dt) {
-  cena.update(dt, cam, vw / vh); if (state === 'podio' && cena.plano !== plano) { plano = cena.plano; const c = cena.top[plano]; legenda(`${plano + 1}º lugar: ${c.name}`, c.spec.name + (copa ? `, +${PONTOS[plano]} pontos` : ''), plano + 1); snd.trofeu(plano); if (!plano) { snd.torcida(.75); snd.shout(c.me ? 'youwin' : 'awesome', 0, true); } }
+  cena.update(dt, cam, vw / vh); $('cena').classList.toggle('danca', cena.pronto && (state === 'podio' || cena.P.pil[0].anima === 'campeao')); if (state === 'podio' && cena.plano !== plano) { plano = cena.plano; const c = cena.top[plano]; legenda(`${plano + 1}º lugar: ${c.name}`, c.spec.name + (copa ? `, +${PONTOS[plano]} pontos` : ''), plano + 1); snd.trofeu(plano); if (!plano) { snd.torcida(.75); snd.shout(c.me ? 'youwin' : 'awesome', 0, true); } }
 }
 
 // ---------- campeonato ----------
@@ -227,6 +227,7 @@ function grandeFinal() {
   if (pos === 1) { snd.music('campeao', .42, true); snd.torcida(.85); snd.shout('youwin', 0, true); setTimeout(() => state === 'final' && snd.shout('woohoo', 0, true), 2600); } else { snd.music('derrota', .4, true); snd.triste(); setTimeout(() => state === 'final' && snd.shout(['uhoh', 'noway'], 0, true), 1500); } opt.copa = null; save();
 }
 $('cena-1').onclick = async () => { if (busy) return; snd.click(); if (state === 'aerea') posAerea(); else if (state === 'podio') copa ? mostraTabela() : results(); else if (state === 'final') { await toMenu(); $('bt-copa').click(); } };
+$('cena').onclick = e => { if (busy || e.target.closest('button') || !cena?.toca || (state !== 'podio' && state !== 'final')) return; const i = cena.toca(); if (i === -1) return; snd.click(); if (i >= 0) { snd.giro(); $('cena').classList.add('tocou'); } };
 $('cena-2').onclick = () => { snd.click(); toMenu(); };
 $('f-podio').onclick = () => { snd.click(); podio(); };
 $('tab-ok').onclick = () => { if (busy) return; if (acabou(copa)) { snd.click(); grandeFinal(); } else correCopa(); };

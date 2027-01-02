@@ -3,6 +3,8 @@
 Jogo de corrida 3D que roda no navegador do celular, feito para crianças pequenas: duas setas grandes, aceleração automática e câmera sempre atrás do carro.
 
 - 5 pistas: Ilha do Sol, Serra Dourada, Cidade Neon, Poços de Caldas (ruas de verdade) e Rio de Janeiro (versão reduzida: Cantagalo, Copacabana, Túnel Novo, Rio Sul e Praça General Tibúrcio, ida e volta)
+- Arvorão (monster truck em forma de árvore), Rexão (carro T-Rex que abre a boca ao acelerar), Rugido (muscle car de motor exposto) e Fagulha (GT roxo, rosa e azul)
+- No pódio e na final, um toque na tela troca a comemoração
 - 8 carros e 1 moto: Falcão, Joaninha, Pimenta, Trilha, Touro, Raio, Trovão, Gigante e a moto Faísca, com piloto que pendura nas curvas (5 cores cada, mais a doida)
 - Prêmio: o caça supersônico Gavião, de asas que se fecham, liberado para quem vence um campeonato em 1º lugar. Chega a 700 km/h no velocímetro
 - Reflexos do cenário na pintura (`js/reflexo.js`) e, na qualidade alta, brilho das luzes (`js/brilho.js`)

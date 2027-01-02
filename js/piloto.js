@@ -77,6 +77,7 @@ function pintura(cor) { const [c, x] = canvas(512, 256), cl = lum(cor) > .55, s 
 // hip = deslocamento do quadril; hr/tr/cr = giros do quadril, tronco e cabeça; L/R = mãos (a partir do peito); fL/fR = pés; y = altura do salto; g = giro do corpo
 const POSE = { hip: [0, 0, 0], hr: [0, 0, 0], tr: [0, 0, 0], cr: [0, 0, 0], L: [.26, -.33, .08], R: [-.26, -.33, .08], fL: [.12, 0, .02], fR: [-.12, 0, 0], y: 0, g: 0, r: 0, x: 0, z: 0, gar: 0, vento: 0, ch: 0 }; // g gira, r tomba de lado, gar = garrafa no chão, vento = rastro do giro, ch = troféu no chão
 const pose = o => ({ ...POSE, ...o }), junta = (a, b, t) => { const o = {}; for (const k in POSE) o[k] = Array.isArray(POSE[k]) ? a[k].map((v, i) => mix(v, b[k][i], t)) : mix(a[k], b[k], t); return o; };
+export const mistura = (a, b, t) => junta(a, b, t);
 const S = Math.sin, AB2 = Math.abs;
 const PI2 = Math.PI * 2, rampa = (v, a, b) => suave(clamp((v - a) / (b - a), 0, 1)), quadros = (K, v) => { let i = 0; while (i < K.length - 2 && v > K[i + 1][0]) i++; return junta(K[i][1], K[i + 1][1], rampa(v, K[i][0], K[i + 1][0])); };
 // encadeia trechos [duração, movimento], emendando o começo de cada um no fim do anterior
@@ -102,6 +103,9 @@ const poe = v => { const q = quadros([[0, acima(0)], [.2, pose({ tr: [-.05, 0, 0
 const DANCAS = [[6.2, capoeira], [2.9, tatsumaki], [6.3, garrafa]], noChao = DANCAS.map(([t, f]) => [t, v => ({ ...f(v), ch: 1 })]), VENC = [[4.5, t => ANIMA.ouro(t)], [1.3, poe], ...noChao, [1.3, v => poe(1.3 - v)]], FINAL = [[3.92, t => ANIMA.saltos(t)], ...DANCAS];
 // ciclo do vencedor no pódio: ergue o troféu, põe no chão, dança e pega de volta
 export const EIXO = .98, FESTA = { ciclo: total(VENC), ini: 5.5, fim: total(VENC) - 1 };
+// começo de cada comemoração no ciclo; um toque na tela pula para a próxima
+const inicios = L => { let t = 0; return L.map(([d]) => (t += d) - d); };
+export const PARTES = { vencedor: inicios(VENC), campeao: inicios(FINAL) };
 export const ANIMA = {
   vencedor: u => u < 0 ? ANIMA.ouro(u) : emenda(VENC, u), campeao: u => emenda(FINAL, u),
   ouro(t) { const w = t * 5, b = AB2(S(w)), k = S(t * 1.3); return pose({ hip: [.02 * k, -.07 + b * .06, 0], tr: [-.06, .18 * k, .03 * k], cr: [-.16, -.1 * k, 0], L: [.105, .7 + b * .02, .1], R: [-.105, .7 + b * .02, .1], fL: [.15, 0, .02], fR: [-.15, 0, 0], y: Math.max(0, S(w * 2 - 1.5)) * .1 }); },
